@@ -39,19 +39,13 @@ function rain(ctx,t,strength){
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-length*.18,y+length);ctx.stroke()
  }
 }
-let app
-function loadApp(){
- app ??= import('./assets/index-water.js').then(ready)
-}
 function intro(){
- setTimeout(loadApp,3100)
  const box=add(document.body,'div','opening')
  box.innerHTML='<img alt="" src="rain.webp"><button>Skip intro ↗</button>'
  const shower=surface(box,'downpour')
  const start=performance.now()
  const end=event=>{
   if(event?.type==="scroll"&&scrollY<4)return
-  loadApp()
   box.remove()
   removeEventListener('scroll',end)
   removeEventListener('keydown',end)
@@ -72,7 +66,7 @@ function intro(){
  requestAnimationFrame(draw)
 }
 if(!reduced&&!location.hash&&!scrollY)intro()
-else loadApp()
+ready()
 
 function water(parent,vertical){
  try{
@@ -198,5 +192,5 @@ function start(){
 }
 function ready(){
  if($('.skills'))start()
- else requestAnimationFrame(ready)
+ else if(performance.now()<30000)requestAnimationFrame(ready)
 }

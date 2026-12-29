@@ -23,9 +23,9 @@
     <title>Kier Russel Albania — Full Stack Developer</title>
     <link rel="preload" href="./weather0.webp" as="image">
     <link rel="preload" href="./rain.webp" as="image">
-    <link rel="stylesheet" href="./rain.css">
-    <script type="module" src="./rain.js"></script>
-    <link rel="modulepreload" href="./assets/index-water.js">
+    <link rel="stylesheet" href="./rain.css?v=2">
+    <script type="module" src="./assets/index-water.js"></script>
+    <script type="module" src="./rain.js?v=2"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BiwJYmu8.css">
     <style>
       #portfolio-summary {
@@ -37,6 +37,9 @@
       }
       #portfolio-summary a { color: #b9cbff; text-decoration: underline; }
       #portfolio-summary h1 { font-size: clamp(2rem, 7vw, 4rem); line-height: 1.1; }
+      body #root #portfolio-summary h2 { font-size: 1.6rem; margin: 1.3em 0 .5em; }
+      body #root #portfolio-summary h1 { font-size: clamp(2rem,7vw,4rem); margin: .45em 0; }
+      #portfolio-summary p { margin: .8em 0; }
       @media (scripting: enabled) {
         #portfolio-summary { animation: show-summary 0s 2s backwards; }
         @keyframes show-summary { from { visibility: hidden; } }
@@ -46,6 +49,7 @@
   <body style="margin: 0; background: #0a0b0b; color: white">
     <div id="root">
       <article id="portfolio-summary">
+        <noscript>JavaScript is disabled. Allow JavaScript for this site to see the animated portfolio.</noscript>
         <p>Full Stack Developer · Philippines</p>
         <h1>Kier Russel Albania</h1>
         <p>I build web and mobile apps with Laravel, React, React Native and TypeScript.</p>

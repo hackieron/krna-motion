@@ -90,3 +90,4 @@ body #root h1{font-size:min(13vw,76px)}
 #root .current,#root #fall{filter:none}
 #root .pearl i{background-position:center;background-size:contain;background-repeat:no-repeat;clip-path:none}
 #root .pearl i{position:relative}
+body #root .lower:not(:has(#pool)) .skills{display:block}
