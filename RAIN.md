@@ -1,0 +1,18 @@
+# Rain sequence
+
+The deployed tree is dist. Serve it with python -m http.server --directory dist.
+The entry point is rain.js. The original compiled portfolio is loaded during
+the camera move. Its experience accordion starts closed. The static fallback
+and project gallery remain in place.
+
+Rain.blend packs the landscape and the Cycles mesh animation. To regenerate
+the frames from the project root, make /tmp/drops, run blender -b -P water.py
+and then python encode.py with Pillow. The animated WebP loops independently
+of scrolling. The browser combines those frames with WebGL surface shading
+(liquid.js), Canvas rain, ripple and split effects, and CSS glass layers.
+The shader samples weather0 and the three product textures. It does not
+capture DOM pixels. Reduced motion skips the opening and uses still.webp.
+
+Typography uses Quicksand Variable (OFL). Technology marks are from Simple
+Icons except the generic angle brackets. The environment plates were
+generated for this project.
