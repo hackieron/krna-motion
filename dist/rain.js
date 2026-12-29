@@ -284,8 +284,8 @@ function start(){
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
  const career=$('#experience')
- let focus=0,blend=0,air=0
- function drift(t,W,H){
+ let focus=0,blend=0,air=0,lapStart=null
+ function drift(t,W,H,track){
   const section=career.getBoundingClientRect()
   // Use layout positions, so the tilt never changes which card has focus.
   const frames=jobs.map(el=>({
@@ -304,8 +304,13 @@ function start(){
   // Scroll adds a brief gust. The two sheets rock at independent phases
   // even with no input. Roll trails the lateral displacement.
   air=mix(air,Math.tanh((scrollY-smoothScroll)/120),1-Math.exp(-dt*4))
-  const theta=t*.77+.16*sin(t*.91)+smoothScroll/H*.62
-  const depth=sin(theta)
+  // Begin on the near face, then run a full lap every two seconds.
+  // The clock keeps advancing independently of the scroll position.
+  if(track<.12)lapStart=null
+  if(track>.78&&lapStart===null)lapStart=t
+  const lap=lapStart===null?0:(t-lapStart)*PI
+  const theta=lap-.105*sin(2*lap)
+  const depth=cos(theta)
   const projected=frames.map(({el,w,h,x,y},i)=>{
    const u=t*(.79+i*.055)+i*2.9
    const sway=sin(u)+.28*sin(1.87*u+.7)
@@ -321,16 +326,16 @@ function start(){
    el.style.setProperty('--sheen',(48+3.5*yaw+2*pitch)+'%')
    // The lens and the glass share local coordinates and perspective.
    // Pass through the plane beyond the left/right edges, never through text.
-   const rx=w*.5+Math.min(55,W*.051)
-   const ry=h*(.32+.045*sin(u*.61))
-   const p=m.transformPoint(new DOMPoint(rx*cos(theta),ry*depth+.085*h*cos(theta),Math.min(235,w*.28)*depth))
+   const rx=w*.5+Math.min(68,W*.056)
+   const ry=h*(.29+.025*sin(u*.61))
+   const p=m.transformPoint(new DOMPoint(rx*sin(theta),.075*h-ry*depth+.11*h*sin(theta),Math.min(290,w*.42)*depth))
    return {x:x+p.x/p.w,y:y+p.y/p.w}
   })
   return {
    x:mix(projected[0].x,projected[1].x,weight),
    y:mix(projected[0].y,projected[1].y,weight)-crossing*Math.min(85,H*.09),
    front:ease((depth+.8)/1.6),
-   above:sin(theta-.095)>0||crossing>.25
+   above:cos(theta-.095)>0||crossing>.25
   }
  }
  function route(t){
@@ -369,8 +374,8 @@ function start(){
   if(enter>0)y=cy
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
-  const card=drift(t,W,H)
   const track=fall*(1-coast)
+  const card=drift(t,W,H,track)
   x=mix(x,card.x,fall)
   y=mix(y,card.y,fall)
   x=mix(x,W*.66,coast)+W*.08*sin(coast*PI)
@@ -378,7 +383,7 @@ function start(){
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
-  size=mix(size,(W<760?49:76)*(.68+.42*card.front),fall)
+  size=mix(size,(W<760?49:76)*(.57+.58*card.front),fall)
   size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
@@ -402,7 +407,7 @@ function start(){
   y=mix(y,centerY,orbit)
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
-  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14))
+  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*20))
   if(lastX===undefined||reduced){lastX=x;lastY=y}
   const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
   const smooth=1-Math.exp(-dt*9)
@@ -417,7 +422,7 @@ function start(){
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
   // Switch depth at the outer edge of the orbit. During the split
   // the group labels sit in front of the refracting water.
-  const above=(track<.72||card.above)&&open<.61&&orbit<.64
+  const above=(track<.35||card.above)&&open<.61&&orbit<.64
   canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
   if(asLens){
    if(!canvas.classList.contains('lens')){
