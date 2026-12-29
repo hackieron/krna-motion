@@ -5,8 +5,8 @@ The entry point is rain.js. The original compiled portfolio is loaded during
 the camera move. Its experience accordion starts closed. The static fallback
 and project gallery remain in place.
 
-Rain.blend packs the landscape and the Cycles mesh animation. To regenerate
-the frames from the project root, make /tmp/drops, run blender -b -P water.py
+Water.blend packs the landscape and the Cycles mesh animation. To regenerate
+the frames from the project root, make /tmp/water2, run blender -b -P water.py
 and then python encode.py with Pillow. The animated WebP loops independently
 of scrolling. The browser combines those frames with WebGL surface shading
 (liquid.js), Canvas rain, ripple and split effects, and CSS glass layers.

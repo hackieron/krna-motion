@@ -3,7 +3,7 @@
 const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D forest,project;
-uniform float time,vertical;
+uniform float time,vertical,extent,head;
 uniform vec2 resolution;
 out vec4 color;
 float hash(vec2 p){
@@ -24,6 +24,9 @@ void main(){
  vec2 q=p*vec2(1.,1.21);
  q.y-=.21*p.x;
  float angle=atan(q.y,q.x);
+ float arc=mod(angle+head+6.283185,6.283185);
+ if(vertical<.5&&arc>extent*6.283185)discard;
+ if(vertical>.5&&abs(p.y)>.5*extent)discard;
  float a=angle+t*.92;
  float r=length(q);
  float d=r-.307-.023*sin(a*3.+t*.7)-.019*sin(angle*2.-t*.6);
@@ -102,8 +105,10 @@ export function liquid(parent,vertical){
  gl.uniform1i(loc('project'),1)
  gl.uniform1f(loc('vertical'),+vertical)
  let last=0
- function draw(t){
+ function draw(t,extent=1,head=0){
   last=t
+  gl.uniform1f(loc('extent'),extent)
+  gl.uniform1f(loc('head'),head)
   const w=Math.min(960,canvas.clientWidth),h=Math.min(1200,canvas.clientHeight)
   if(!w||!h)return
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
