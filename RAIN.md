@@ -23,8 +23,9 @@ motion the same canvas shades a distance field. The technology icons supply
 the positions for the split and reunion.
 
 canopy.js projects the wet leaf texture onto a bending mesh. Each leaf and
-the travelling lens share a midrib curve. Software rendering uses textured
-strips. forest.css controls the alternating roles and mobile layout.
+the travelling lens share a midrib curve. The WebGL pass samples the rendered blade through a tapered stream of
+water. A damped spring moves the tip as the load shifts. The canvas fallback
+uses textured strips and a simplified wet trail. forest.css controls the alternating roles and mobile layout.
 
 The footer loads pond.js near the viewport. Run python swells.py with
 NumPy and Pillow to regenerate the height and slope texture. The projected

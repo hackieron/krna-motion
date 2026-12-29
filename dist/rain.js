@@ -1,4 +1,4 @@
-import {makeLeaf} from './canopy.js'
+import {makeLeaf} from './canopy.js?v=2'
 import {liquid} from './liquid.js?v=10'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -291,7 +291,11 @@ function start(){
  function canopy(t,H,lag,coast){
   const rects=leaves.map(el=>el.getBoundingClientRect())
   const mobile=innerWidth<=820
-  const positions=rects.map(r=>((mobile ? .58 : .66)*H-r.top-lag)/(.56*H))
+  const positions=rects.map((r,i)=>{
+   if(mobile)return (.58*H-r.top-lag)/(.56*H)
+   const offset=.54*H-r.top-r.height*.5-lag
+   return .32+offset/((i&&offset>0 ? .42 : .72)*H)
+  })
   const [a,b]=positions
   const arrival=ease((a+.52)/.52)
   const flight=clamp((a-.84)/Math.max(.05,a-b-.84))
@@ -299,8 +303,9 @@ function start(){
    const slide=ease(positions[i]/.84)
    const u=.32+.68*slide
    const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
-   const pt=models[i](t,r,u,load)
-   pt.y+=mix(-Math.min(22,r.width*.032),8,ease((slide-.84)/.16))
+   const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0?1:0
+   const pt=models[i](t,r,u,load,amount)
+   pt.y+=pt.radius*(-.33+.95*clamp((u-.89)/.11)**2)
    return pt
   })
   const [first,second]=points
@@ -315,7 +320,7 @@ function start(){
    x=mix(x,18,exit)
    y=mix(y,H*.44,exit)
   }
-  return {arrival,flight,x,y}
+  return {arrival,flight,x,y,active:first.active||second.active,radius:first.radius}
  }
  function route(t){
   const W=innerWidth,H=innerHeight
@@ -329,7 +334,7 @@ function start(){
   const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
   const approach=ease((H*1.58-g.top-lag)/(.66*H))
 
-  const coast=ease((H*.96-end.top)/(.7*H))
+  const coast=W<=820?ease((H*.96-end.top)/(.7*H)):ease((H*.34-end.top)/(.165*H))
   const age=ocean(t,end)
   const handoff=sea.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
   // Same perspective projection as the sea vertex shader.
@@ -365,7 +370,7 @@ function start(){
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
-  size=mix(size,(W<=820?46-14*sin(PI*leaf.flight):76),fall)
+  size=mix(size,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall)
   size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
@@ -422,7 +427,7 @@ function start(){
    canvas.classList.remove('lens')
   }
   const opacity=(1-.12*nearText)*(1-handoff)
-  canvas.style.opacity=opacity
+  canvas.style.opacity=leaf.active?0:opacity
   if(!asLens)render({
    x,y,time:t,orbit,phase,fall:bend,split:open,parts,motion,quality,wrap,axes,
    scale:mix(Math.min(W,850),span,orbit),
