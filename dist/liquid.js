@@ -3,7 +3,7 @@
 const fragment=`#version 300 es
 precision highp float;
 uniform sampler2D forest,project;
-uniform float time,vertical,extent,head;
+uniform float time;
 uniform vec2 resolution;
 out vec4 color;
 float hash(vec2 p){
@@ -17,40 +17,64 @@ float noise(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5;
 }
+uniform vec2 screen,anchor;
+uniform float scale,radius,orbit,fall,split,phase;
+uniform vec3 parts[17];
+uniform sampler2D lens;
+const float TAU=6.2831853;
+float joinWater(float a,float b,float k){
+ float h=max(k-abs(a-b),0.)/k;
+ return min(a,b)-h*h*k*.25;
+}
+vec2 path(float angle,float t){
+ float r=.303+orbit*(.025*sin(3.*angle-1.71*t)+.015*sin(5.*angle-2.3*t));
+ return r*vec2(cos(angle),.81*sin(angle)-.16*cos(angle));
+}
 void main(){
  vec2 uv=gl_FragCoord.xy/resolution;
- vec2 p=uv-.5;
+ vec2 px=vec2(uv.x,1.-uv.y)*screen;
+ vec2 p=(px-anchor)/scale;
  float t=time;
- vec2 q=p*vec2(1.,1.21);
- q.y-=.21*p.x;
- float angle=atan(q.y,q.x);
- float arc=mod(angle+head+6.283185,6.283185);
- if(vertical<.5&&arc>extent*6.283185)discard;
- if(vertical>.5&&abs(p.y)>.5*extent)discard;
- float a=angle+t*.92;
- float r=length(q);
- float d=r-.307-.023*sin(a*3.+t*.7)-.019*sin(angle*2.-t*.6);
- float w=.035+.023*sin(2.*a+.8*t)+.01*cos(5.*a-t);
- vec2 flow=mat2(cos(t*.82),sin(t*.82),-sin(t*.82),cos(t*.82))*q;
- if(vertical>.5){
-  d=p.x-.018*sin(10.*p.y+t*1.8)-.008*sin(18.*p.y+t*3.);
-  w=.03+.009*cos(13.*p.y+3.*t);
-  flow=vec2(p.x,p.y*.52+t*.31);
+ float w=radius/scale;
+ float d=length(p);
+ float activeShape=max(orbit,fall);
+ vec2 flow=p;
+ // A round-ended arc of zero length is exactly a bead. Pull its ends
+ // apart around the device until they meet on the opposite side.
+ if(orbit>0.){
+  vec2 q=p+path(phase,t);
+  float angle=atan((q.y+.16*q.x)/.81,q.x);
+  float theta=mod(angle-phase+TAU*1.5,TAU)-TAU*.5;
+  float span=3.141593*orbit;
+  float a=phase+clamp(theta,-span,span);
+  d=length(q-path(a,t));
+  w=mix(w,.036+.013*sin(3.*a-2.6*t)+.007*cos(5.*a-t),sqrt(orbit));
+  flow=mat2(cos(t*.84),-sin(t*.84),sin(t*.84),cos(t*.84))*q;
+ }else if(fall>0.){
+  float v=clamp(p.y,-.59*fall,.59*fall);
+  float bend=fall*(.023*sin(v*9.-t*2.)+.009*sin(v*21.-t*3.));
+  d=length(p-vec2(bend,v));
+  w=mix(w,.039+.009*cos(13.*v-3.*t),fall);
+  flow=vec2(p.x,p.y*.52-t*.31);
+ }else if(split>0.){
+  float field=d-w;
+  for(int i=0;i<17;i++){
+   vec3 b=parts[i];
+   float dist=(length(px-b.xy)-b.z)/scale;
+   field=joinWater(field,dist,.018*sin(split*3.14159)+.0001);
+  }
+  w=max(w,parts[0].z/scale);
+  d=max(0.,field+w);
+  flow=px/scale;
  }
- if(abs(d)>w+.055)discard;
- float ripple=noise(flow*19.+.36*t);
- float fine=noise(flow*57.-t*.28);
- float grit=noise(flow*134.+ripple);
- float edge=w+.023*ripple+.009*fine+.005*grit-abs(d);
- float bead=.0;
- if(edge<0.){
-  vec2 cell=flow*63.;
-  float id=hash(floor(cell));
-  bead=.23*id-length(fract(cell)-.5);
-  if(edge<-.033||bead<0.||id<.77)discard;
- }
- float z=sqrt(max(.000001,w*w-d*d))+.008*ripple+.004*fine+.002*grit;
- if(bead>0.)z=bead*.021;
+ if(d>w+.028)discard;
+ float ripple=noise(flow*16.+.42*t);
+ float fine=noise(flow*49.-t*.45);
+ float grit=noise(flow*108.+ripple);
+ float detail=mix(.13,1.,activeShape);
+ float surface=w+detail*(.022*ripple+.008*fine+.004*grit);
+ if(d>surface)discard;
+ float z=sqrt(max(.000001,surface*surface-d*d))+detail*(.003*ripple+.001*fine);
  vec3 n=normalize(vec3(-dFdx(z)*resolution.x,-dFdy(z)*resolution.y,1.));
  vec3 v=vec3(0.,0.,1.);
  vec3 ref=reflect(-v,n);
@@ -60,21 +84,20 @@ void main(){
  vec2 env=vec2(.5+.46*ref.x,.5-.47*ref.y);
  vec3 light=texture(forest,env).rgb;
  vec4 art=texture(project,vec2(env.x,1.-env.y));
- light=mix(light,art.rgb,art.a*.55*(1.-vertical));
+ light=mix(light,art.rgb,art.a*.55*orbit);
  float fresnel=.025+.975*pow(1.-max(n.z,0.),5.);
  vec3 result=mix(base*.72,light*1.55,.23+fresnel*.75);
  result+=light*pow(max(0.,ref.y),8.)*1.45;
  result+=vec3(pow(max(0.,dot(ref,normalize(vec3(-.4,.72,.56)))),45.));
- color=vec4(result,.79+.21*fresnel);
+ vec2 coords=p/max(.00001,2.38*radius/scale)+.5;
+ vec4 glass=texture(lens,coords);
+ float absorb=smoothstep(0.,.16,max(activeShape,split));
+ color=mix(vec4(glass.rgb,glass.a),vec4(result,.87+.13*fresnel),absorb);
 }`
-export function liquid(parent,vertical){
- const canvas=document.createElement('canvas')
- canvas.setAttribute('aria-hidden','true')
- if(vertical)canvas.id='fall'
- else canvas.className='current'
- parent.prepend(canvas)
+export function liquid(canvas){
+ let last=null
  const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false,antialias:false})
- if(!gl){canvas.remove();return null}
+ if(!gl){return null}
  const program=gl.createProgram()
  function shader(type,source){
   const sh=gl.createShader(type)
@@ -95,28 +118,33 @@ export function liquid(parent,vertical){
    gl.bindTexture(gl.TEXTURE_2D,texture)
    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img)
    gl.generateMipmap(gl.TEXTURE_2D)
-   draw(last)
+   if(last&&!canvas.classList.contains('lens'))draw(last)
   }
   img.src=src
   return texture
  }
  const forest=plate('weather0.webp')
- const projects=vertical?[forest]:[0,1,2].map(i=>plate('product-'+i+'.webp'))
+ const projects=[0,1,2].map(i=>plate('product-'+i+'.webp'))
+ const lens=plate('still.webp')
  gl.uniform1i(loc('project'),1)
- gl.uniform1f(loc('vertical'),+vertical)
- let last=0
- function draw(t,extent=1,head=0){
-  last=t
-  gl.uniform1f(loc('extent'),extent)
-  gl.uniform1f(loc('head'),head)
-  const w=Math.min(960,canvas.clientWidth),h=Math.min(1200,canvas.clientHeight)
-  if(!w||!h)return
+ gl.uniform1i(loc('lens'),2)
+ return draw
+ function draw(state){
+  last=state
+  const {time,orbit,fall,phase,split,scale,radius,x,y,parts}=state
+  const ratio=Math.min(1,1250/Math.max(innerWidth,innerHeight))
+  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
-  gl.uniform2f(loc('resolution'),w,h);gl.uniform1f(loc('time'),t)
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,forest)
-  gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D,projects[vertical?0:document.querySelector('.color-1')?1:document.querySelector('.color-2')?2:0])
+  gl.uniform2f(loc('resolution'),w,h)
+  gl.uniform2f(loc('screen'),innerWidth,innerHeight)
+  gl.uniform2f(loc('anchor'),x,y)
+  for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius}))gl.uniform1f(loc(key),value)
+  if(split)gl.uniform3fv(loc('parts[0]'),parts)
+  const project=projects[document.querySelector('.color-1')?1:document.querySelector('.color-2')?2:0]
+  ;[forest,project,lens].forEach((texture,i)=>{
+   gl.activeTexture(gl.TEXTURE0+i)
+   gl.bindTexture(gl.TEXTURE_2D,texture)
+  })
   gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)
  }
- return draw
 }

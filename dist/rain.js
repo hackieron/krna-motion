@@ -1,4 +1,4 @@
-import {liquid} from './liquid.js?v=3'
+import {liquid} from './liquid.js?v=5'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -67,7 +67,7 @@ function intro(){
  function draw(now){
   if(!box.isConnected)return
   const t=(now-start)/1000
-  if(t>6.6)return end()
+  if(t>7.4)return end()
   const p=ease((t-1.65)/1.96)
   const chase=ease((t-.5)/1.8)
   const depth=ease((t-1.8)/1.62)
@@ -94,31 +94,73 @@ function intro(){
  }
  requestAnimationFrame(draw)
 }
-const drop=add(document.body,'img','journey')
+const drop=new Image()
 drop.alt=''
 drop.src=texture
 if(!reduced&&!location.hash&&!scrollY)intro()
 ready()
 
-function water(parent,vertical){
- try{
-  const render=liquid(parent,vertical)
-  if(render)return render
- }catch(error){console.warn(error)}
- return ()=>{}
+// Use the same centerline on devices without WebGL2.
+function software(canvas){
+ const c=canvas.getContext('2d')
+ return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts})=>{
+  const [w,h]=clear(c)
+  if(!drop.naturalWidth)return
+  if(split){
+   function bead(x,y,r){
+    if(r<1)return
+    const diameter=r*2.38
+    c.drawImage(drop,x-diameter/2,y-diameter/2,diameter,diameter)
+   }
+   bead(x,y,radius)
+   for(let i=0;i<parts.length;i+=3)bead(parts[i],parts[i+1],parts[i+2])
+   return
+  }
+  c.save()
+  c.beginPath()
+  function disc(a,b,r){
+   c.moveTo(a+r,b);c.arc(a,b,r,0,tau)
+  }
+  if(orbit||fall){
+   const path=a=>.303+orbit*(.025*sin(3*a-1.71*t)+.015*sin(5*a-2.3*t))
+   for(let i=-110;i<=110;i++){
+    const a=phase+PI*orbit*i/110,v=.59*fall*i/110
+    const dx=orbit?path(a)*cos(a)-path(phase)*cos(phase):fall*(.023*sin(v*9-2*t)+.009*sin(v*21-3*t))
+    const dy=orbit?.81*(path(a)*sin(a)-path(phase)*sin(phase))-.16*dx:v
+    disc(x+scale*dx,y+scale*dy,radius*(1-orbit-fall)+scale*(orbit+fall)*(.036+.009*sin(a*3+v*12-t*2)))
+   }
+  }else{
+   disc(x,y,radius)
+   for(let i=0;i<parts.length;i+=3)disc(parts[i],parts[i+1],parts[i+2])
+  }
+  c.clip()
+  c.filter='saturate(.28) brightness(1.3)'
+  c.drawImage(drop,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
+  c.filter='none'
+  c.restore()
+ }
 }
 function start(){
  const root=$('#root'),nature=add(document.body,'div','nature')
  document.body.prepend(nature)
- const showers=surface(document.body,'showers')
- root.before(showers.canvas)
+ const showers=surface($('footer'),'showers')
  const travel=$('.travel')
- const current=travel&&water(travel,false)
+ let canvas=add(document.body,'canvas','water-body')
+ canvas.setAttribute('aria-hidden','true')
+ root.before(canvas)
+ let render
+ try{render=liquid(canvas)}catch(error){
+  console.warn(error)
+  const replacement=canvas.cloneNode()
+  canvas.replaceWith(replacement)
+  canvas=replacement
+ }
+ if(!render)render=software(canvas)
  $('.signet').src='still.webp'
  const pool=add($('.lower'),'section','pool')
  $('#experience').before(pool)
  pool.innerHTML='<h2>Tech stack</h2><div class="poolGrid"></div>'
- const grid=$('.poolGrid'),bridge=surface(grid,'bridge')
+ const grid=$('.poolGrid')
  const icons='react typescript javascript react expo reactquery maplibre php laravel mysql postgresql redis git docker code postman claude'.split(' ')
  const items=Array.from(document.querySelectorAll('.skills p span'),(s,i)=>{
   const node=add(grid,'div','skill'+i)
@@ -127,7 +169,7 @@ function start(){
   node.lastChild.textContent=s.textContent
   return node
  })
- const waterfall=water($('#experience'),true)
+
  const jobs=[...document.querySelectorAll('.job')]
  const sea=surface($('footer'),'impact')
 
@@ -151,10 +193,10 @@ function start(){
   if(end.top<=H*.24&&descent===null)descent=t
   if(end.top>H*.33){descent=null;hit=null}
   const landing=descent===null?0:clamp((t-descent)/.82)**2
-  const clock=opening?Math.min(6.6,t-openedAt):6.6
+  const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
-  const orbit=(1-release)*reveal
-  const stream=fall*(1-coast)
+  const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
+  const stream=fall*(1-coast)*(1-open)
   const side=stage?.width||W*.6
   const phase=t*.72+scrollY/H*1.3
   const ox=stage?stage.left+side*.5:W*.5
@@ -190,48 +232,50 @@ function start(){
   }
   if(landing>=.999&&hit===null)hit=t
   if(landing<.97)hit=null
-  size*=1-ease(open)
   if(hit!==null)size*=1-ease((t-hit)*7)
-  if(!reduced){
-   drop.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) scale('+size/512+')'
-   drop.style.visibility=size>1?'visible':'hidden'
-   drop.style.zIndex=opening?9991:1
-   const overCopy=release*(1-enter)
-   drop.style.opacity=1-.68*overCopy-.62*stream
-   drop.style.filter='saturate('+(.36-.28*coast)+') brightness('+(1.28+coast*.32)+')' 
+  const angle=phase
+  const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
+  const span=side*1.46
+  const centerX=ox+span*radial*cos(angle)
+  const centerY=oy+span*radial*(.81*sin(angle)-.16*cos(angle))
+  // Keep the anchor on the arc's midpoint; shift the entire path as
+  // the arc rolls back into the travelling drop.
+  x=mix(x,centerX,orbit)
+  y=mix(y,centerY,orbit)
+  const parts=new Float32Array(items.length*3)
+  if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
+  const morph=Math.max(orbit,stream,open)
+  const asLens=morph===0
+  canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
+  canvas.style.zIndex=asLens?(opening?9991:1):'auto'
+  if(asLens){
+   if(!canvas.classList.contains('lens')){
+    canvas.classList.add('lens')
+    // Clear the old GPU surface before exposing the animated Blender layer.
+    canvas.width=1
+    canvas.height=1
+   }
+   canvas.style.backgroundSize=size+'px '+size+'px'
+   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size/2)+'px'
+  }else{
+   canvas.classList.remove('lens')
   }
-  if(visible(pool))split(t,open,cy-g.top)
-  if(current&&orbit>.001)current(t,orbit,phase)
-  if(travel)travel.style.setProperty('--orbit',orbit)
-  $('#experience').style.setProperty('--flow',stream)
-  if(stream>.001)waterfall(t,stream,0)
+  const opacity=1-.60*release*(1-enter)
+  canvas.style.opacity=opacity
+  if(!asLens)render({
+   x,y,time:t,orbit,phase,fall:stream,split:open,parts,
+   scale:orbit?span:stream?H:Math.min(W,850),
+   radius:size*.42*(1-ease(open))
+  })
  }
- function split(t,open,cy){
-  const [w,h]=clear(bridge)
-  const cx=w/2
+ function split(t,open,cx,cy,g,parts){
   items.forEach((n,i)=>{
    const x=n.offsetLeft+n.offsetWidth/2,y=n.offsetTop+n.firstChild.offsetHeight/2
    const f=ease(open*1.25-(i%5)*.06)
    const dx=(cx-x)*(1-f),dy=(cy-y)*(1-f)+4*sin(t*1.4+i)*f
    n.style.transform='translate('+dx+'px,'+dy+'px) scale('+(.15+.85*f)+')'
-   n.style.opacity=clamp(f*4)
-   n.lastChild.style.opacity=ease((f-.65)*3)
-   n.firstChild.firstChild.style.opacity=ease((f-.43)*2)
-   if(f>0&&f<.85){
-    const length=Math.hypot(x-cx,y-cy)*f
-    const neck=(1-f/.85)*Math.min(26,length*.35)
-    bridge.save()
-    bridge.translate(cx,cy)
-    bridge.rotate(Math.atan2(y-cy,x-cx))
-    bridge.beginPath()
-    bridge.moveTo(0,-neck*2)
-    bridge.bezierCurveTo(length*.24,0,length*.8,0,length,-neck)
-    bridge.lineTo(length,neck)
-    bridge.bezierCurveTo(length*.8,0,length*.24,0,0,neck*2)
-    bridge.clip()
-    if(drop.naturalWidth)bridge.drawImage(drop,-length*.25,-neck*3,length*1.5,neck*6)
-    bridge.restore()
-   }
+   n.style.opacity=ease((f-.52)*2.1)
+   parts.set([g.left+x+dx,g.top+y+dy,n.firstChild.offsetWidth*.425*Math.sqrt(f)],i*3)
   })
  }
  function ocean(t){
@@ -299,7 +343,8 @@ function start(){
   if(now-prev<32)return
   prev=now
   const t=reduced?0:now/1000
-  if(!reduced)rain(showers,t,.44)
+  if(!reduced&&visible($('footer')))rain(showers,t,.44*ease(1-$('footer').getBoundingClientRect().top/innerHeight))
+  else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
   if(visible($('#experience'))){
 

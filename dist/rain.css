@@ -91,13 +91,20 @@ body #root h1{font-size:min(13vw,76px)}
 #root .pearl i{background-position:center;background-size:contain;background-repeat:no-repeat;clip-path:none}
 #root .pearl i{position:relative}
 body #root .lower:not(:has(#pool)) .skills{display:block}
-#journey{position:fixed;top:0;left:0;width:512px;max-width:none;height:512px;pointer-events:none;visibility:hidden;filter:saturate(.42) brightness(1.28);will-change:transform}
 #root .orbit-mark{visibility:hidden}
 #root .current{opacity:var(--orbit,0)}
 #root #fall{opacity:var(--flow,0)}
 #root #experience h2{position:relative;z-index:2}
-body:has(dialog[open],.viewer) #journey{display:none}
 #opening{animation-duration:6.6s;background-repeat:no-repeat;background-color:#162329}
 #opening img.peer{width:128px;height:128px;left:0;top:0;animation:none;transform-origin:center;will-change:transform}
 #opening:after{backdrop-filter:blur(var(--blur,0px))}
 #opening button{z-index:6}
+#water-body{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18)}
+body #root #pool .pearl i{background:none;filter:none}
+#root .pearl img{filter:invert(1) drop-shadow(0 1px 4px #000)}
+#opening{animation-duration:5.62s;pointer-events:none}
+#opening button{pointer-events:auto}
+
+#water-body.lens{background-image:url(rain.webp);background-repeat:no-repeat;filter:saturate(.4) brightness(1.23)}
+body:has(dialog[open],.viewer) #water-body{visibility:hidden!important}
+footer #showers{position:absolute}
