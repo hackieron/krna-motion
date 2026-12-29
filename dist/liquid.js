@@ -18,6 +18,8 @@ float noise(vec2 p){
             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5;
 }
 uniform vec2 screen,anchor;
+uniform vec4 axes;
+uniform float wrap;
 uniform float scale,radius,orbit,fall,split,phase,motion;
 uniform vec3 parts[17];
 flat in int beadID;
@@ -42,7 +44,22 @@ void main(){
  vec2 flow=p;
  // A round-ended arc of zero length is exactly a bead. Pull its ends
  // apart around the device until they meet on the opposite side.
- if(orbit>0.){
+ if(wrap>0.){
+  vec2 q=px-anchor;
+  q.y+=axes.y-axes.z*q.x;
+  float angle=atan(q.x/axes.x,q.y/axes.y);
+  float a=clamp(angle,-3.141593*wrap,3.141593*wrap);
+  float wave=a-3.141593*t;
+  float swell=axes.w*wrap*(.44*sin(3.*wave)+.18*sin(5.*wave+t));
+  vec2 line=(axes.xy+swell)*vec2(sin(a),cos(a));
+  vec2 delta=q-line;
+  vec2 normal=normalize(vec2(sin(a),cos(a))/axes.xy);
+  float along=dot(delta,normal);
+  d=mix(length(delta),abs(along),smoothstep(0.,.055,3.141593*wrap-abs(angle)))/scale;
+  w=mix(radius,axes.w*(1.+.29*cos(wave)+.2*sin(4.*wave)),sqrt(wrap))/scale;
+  flow=vec2(cos(wave),sin(wave))*(.42+along/scale);
+  activeShape=wrap;
+ }else if(orbit>0.){
   vec2 q=p+path(phase,t);
   float angle=atan((q.y+.16*q.x)/.81,q.x);
   float theta=mod(angle-phase+TAU*1.5,TAU)-TAU*.5;
@@ -165,7 +182,7 @@ export function liquid(canvas){
  return draw
  function draw(state){
   last=state
-  const {time,orbit,fall,phase,split,scale,radius,x,y,parts,quality,motion}=state
+  const {time,orbit,fall,phase,split,scale,radius,x,y,parts,quality,motion,wrap,axes}=state
   const ratio=Math.min(Math.max(1.25,devicePixelRatio),2.5,2400/Math.max(innerWidth,innerHeight))*quality
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
@@ -173,6 +190,8 @@ export function liquid(canvas){
   gl.uniform2f(loc('screen'),innerWidth,innerHeight)
   gl.uniform2f(loc('anchor'),x,y)
   for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius,motion}))gl.uniform1f(loc(key),value)
+  gl.uniform4fv(loc("axes"),axes)
+  gl.uniform1f(loc("wrap"),wrap)
   if(split)gl.uniform3fv(loc('parts[0]'),parts)
   const project=projects[document.querySelector('.color-1')?1:document.querySelector('.color-2')?2:0]
   ;[forest,project,lens].forEach((texture,i)=>{
@@ -181,7 +200,7 @@ export function liquid(canvas){
   })
   gl.disable(gl.SCISSOR_TEST)
   gl.clear(gl.COLOR_BUFFER_BIT)
-  if(!split){
+  if(!split&&!wrap){
    const pad=Math.ceil((orbit?scale*.86:radius*(1.4+2.7*fall)+scale*.026)*ratio)
    gl.enable(gl.SCISSOR_TEST)
    gl.scissor(Math.floor(x*ratio)-pad,h-Math.floor(y*ratio)-pad,pad*2+2,pad*2+2)
