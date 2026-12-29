@@ -1,3 +1,4 @@
+import {makeLeaf} from './canopy.js'
 import {liquid} from './liquid.js?v=10'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -226,64 +227,58 @@ function start(){
  const resize=new ResizeObserver(measure)
  resize.observe(grid)
  document.fonts.ready.then(measure)
- const jobs=[...document.querySelectorAll('.job')]
+ const leaves=[...document.querySelectorAll('#experience .leaf')]
+ const models=leaves.map(makeLeaf)
  const footer=$('footer')
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
- let simulate=null, movie=null, ambient=null, descent=null,prevOcean=0
+ let simulate=null,descent=null,prevOcean=0
+ // Use the same forest plate for software rendering and GPU reflections.
  function backup(){
-  if(movie||reduced)return
   sea.hidden=true
-  movie=add(footer,'video','tide')
-  movie.playsInline=true
-  movie.muted=true
-  movie.preload='auto'
-  movie.setAttribute('aria-hidden','true')
-  movie.src='tide.mp4'
-  ambient=add(footer,'video','swell')
-  ambient.playsInline=true
-  ambient.loop=ambient.muted=true
-  ambient.setAttribute('aria-hidden','true')
-  ambient.src='swell.mp4'
-  movie.addEventListener('timeupdate',()=>{
-   if(movie.currentTime>5.35&&ambient.paused)ambient.play().catch(()=>{})
-  })
-  ambient.addEventListener('playing',()=>ambient.style.opacity='1')
+  const ripples=surface(footer,'pond-ripples')
+  simulate=(t,age)=>{
+   const [w,h]=clear(ripples)
+   function crest(x,y,r,p){
+    ripples.strokeStyle='rgba(232,247,221,'+.58*(1-p)+')'
+    ripples.beginPath();ripples.ellipse(x,y,r,r*.26,0,0,tau);ripples.stroke()
+   }
+   for(let i=0;i<82;i++){
+    const p=(t*(.6+i%4*.16)+i*.361)%1
+    crest(w*(.12+.76*((i*.627)%1)),h*(.64+.36*((i*.736)%1)),p*(14+i%33),p)
+   }
+   const y=h*(.395+.942/pondDepth(w/h))
+   if(age>0&&age<2.6){
+    for(let i=0;i<4;i++){
+     const p=(age-i*.14)/2
+     if(p>0&&p<1)crest(w/2,y,p*Math.min(w*.4,340),p)
+    }
+    if(drop.naturalWidth)for(let i=0;i<36;i++){
+     const v=age*(1+sin(i)*.32)-age*1.8*age
+     if(v<=0)continue
+     const r=2+i%7
+     ripples.drawImage(drop,w/2+cos(i)*age*160-r,y-v*240-r,2*r,2*r)
+    }
+   }
+   return true
+  }
  }
- async function setup(){
-  if(reduced)return
-  try{simulate=(await import('./ocean.js')).makeSea(sea)}catch(error){console.warn(error)}
+ const nearby=new IntersectionObserver(async entries=>{
+  if(!entries.some(e=>e.isIntersecting)||reduced)return
+  nearby.disconnect()
+  try{simulate=(await import('./pond.js')).makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
-  sea.addEventListener('webglcontextlost',backup)
- }
- const nearby=new IntersectionObserver(entries=>{
-  if(entries.some(e=>e.isIntersecting)){nearby.disconnect();setup()}
+  sea.addEventListener('webglcontextlost',backup,{once:true})
  },{rootMargin:'150% 0px'})
  nearby.observe(footer)
+ const pondDepth=aspect=>mix(3.05,2.66,ease((aspect-.52)/.58))
  function ocean(t,end){
-  if(end.top>innerHeight*.34){
-   descent=null
-   if(movie&&movie.currentTime>0){
-    movie.pause();movie.currentTime=0
-    ambient.pause();ambient.style.opacity='0'
-   }
-  }
+  if(end.top>innerHeight*.35)descent=null
   if(end.top>innerHeight||reduced)return -5
-  const join=end.top<innerHeight*.18
-  if(movie){
-   if(movie.error)movie.hidden=true
-   if(join&&movie.hidden&&descent===null)descent=t
-   if(join&&descent===null&&movie.readyState>=2){
-    descent=t
-    movie.play().catch(()=>{movie.hidden=true})
-   }
-   return descent===null?-5:movie.hidden?t-descent-.82:movie.currentTime-.82
-  }
-  // Do not skip the contact frames after a slow GPU warm-up or a background tab.
   if(descent!==null&&t-prevOcean>.065)descent+=t-prevOcean-.065
   prevOcean=t
   const age=descent===null?-5:t-descent-.82
-  if(simulate&&simulate(t,age)&&join&&descent===null)descent=t
+  if(simulate&&simulate(t,age)&&end.top<innerHeight*.17&&descent===null)descent=t
   return age
  }
  let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
@@ -292,77 +287,35 @@ function start(){
  // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
- const career=$('#experience')
- // Composite the two halves of one render on opposite sides of the glass.
- const near=surface(document.body,'near-water')
- function composite(boundary){
-  if(boundary===null){
-   near.canvas.hidden=true
-   canvas.style.clipPath=''
-   return
-  }
-  const seam=Math.max(0,Math.min(canvas.height,Math.round(boundary*canvas.height/innerHeight)))
-  const height=canvas.height-seam
-  canvas.style.clipPath='inset(0 0 '+(height*innerHeight/canvas.height)+'px 0)'
-  const layer=near.canvas
-  layer.hidden=!height
-  if(!height)return
-  if(layer.width!==canvas.width||layer.height!==canvas.height){
-   layer.width=canvas.width
-   layer.height=canvas.height
-  }
-  near.clearRect(0,0,layer.width,layer.height)
-  near.drawImage(canvas,0,seam,canvas.width,height,0,seam,canvas.width,height)
- }
- let focus=0,blend=0,air=0,reach=0
- function drift(t,W,H,track){
-  const section=career.getBoundingClientRect()
-  // Use layout positions, so the tilt never changes which card has focus.
-  const frames=jobs.map(el=>({
-   el,w:el.offsetWidth,h:el.offsetHeight,
-   x:section.left+el.offsetLeft+el.offsetWidth/2,
-   y:section.top+el.offsetTop+el.offsetHeight/2
-  }))
-  const distance=(frames[0].y+frames[1].y)/2-H*.53
-  if(Math.abs(distance)>24)focus=distance<0?1:0
-  blend=mix(blend,focus,1-Math.exp(-dt*5.4))
-  const weight=ease(blend)
-  const crossing=4*weight*(1-weight)
-  const small=W<760
-  if(section.top>H*1.4||section.bottom<-H*.3||reduced)
-   return {x:W/2,y:H/2,front:1,above:true}
-  // Scroll adds a brief gust. The two sheets rock at independent phases
-  // even with no input. Roll trails the lateral displacement.
-  air=mix(air,Math.tanh((scrollY-smoothScroll)/120),1-Math.exp(-dt*4))
-  // The ends grow out of a single point along the near edge.
-  // Maintain flow even after the scroll position settles.
-  const goal=ease((track-.34)/.55)*(1-.94*crossing)
-  reach+=Math.sign(goal-reach)*Math.min(Math.abs(goal-reach),dt*(goal>reach?1.07:2.9))
-  const projected=frames.map(({el,w,h,x,y},i)=>{
-   const u=t*(.79+i*.055)+i*2.9
-   const sway=sin(u)+.28*sin(1.87*u+.7)
-   const dx=(small?4:15)*sway
-   const dy=(small?10:16)*sin(1.26*u+.8)+4*cos(2.38*u)+air*12
-   const pitch=(small?4.2:6.5)*sin(1.26*u-.47)+2.2*cos(.71*u)+air*5
-   const yaw=(small?5:8)*cos(u-.38)+2.4*sin(1.8*u)
-   const roll=(small?1.05:2.1)*sin(u-.94)+.42*cos(2.2*u)
-   const m=new DOMMatrix()
-   m.m34=-1/(small?1750:1950)
-   m.translateSelf(dx,dy,13*cos(u*.83)).rotateSelf(pitch,yaw,roll)
-   el.style.transform=m.toString()
-   el.style.setProperty('--sheen',(48+3.5*yaw+2*pitch)+'%')
-   // The lens and the glass share local coordinates and perspective.
-   // Pass through the plane beyond the left/right edges, never through text.
-   const center=m.transformPoint(new DOMPoint(0,0,0))
-   const edge=m.transformPoint(new DOMPoint(w/2,0,0))
-   const ry=h*.475
-   return {x:x+center.x/center.w,y:y+center.y/center.w+ry,
-    rx:w*.5+Math.min(47,W*.043),ry,tilt:(edge.y/edge.w-center.y/center.w)/(w*.5)+.05*sin(u)}
+ // Map scrolling to two contact intervals separated by a free fall.
+ function canopy(t,H,lag,coast){
+  const rects=leaves.map(el=>el.getBoundingClientRect())
+  const mobile=innerWidth<=820
+  const positions=rects.map(r=>((mobile ? .58 : .66)*H-r.top-lag)/(.56*H))
+  const [a,b]=positions
+  const arrival=ease((a+.52)/.52)
+  const flight=clamp((a-.84)/Math.max(.05,a-b-.84))
+  const points=rects.map((r,i)=>{
+   const slide=ease(positions[i]/.84)
+   const u=.32+.68*slide
+   const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
+   const pt=models[i](t,r,u,load)
+   pt.y+=mix(-Math.min(22,r.width*.032),8,ease((slide-.84)/.16))
+   return pt
   })
-  const pick=k=>mix(projected[0][k],projected[1][k],weight)
-  return {x:pick('x'),y:pick('y')-crossing*Math.min(85,H*.09),
-   axes:[pick('rx'),pick('ry'),pick('tilt'),small?10:16],
-   wrap:ease(reach)*ease(track/.54)*(1-crossing)}
+  const [first,second]=points
+  let x=mix(first.x,second.x,flight)
+  let y=mix(first.y,second.y,flight*flight)
+  if(mobile){
+   // Keep the lens in the outer margin while the copy passes it.
+   const outside=ease(flight/.16)*ease((1-flight)/.18)
+   x=mix(x,innerWidth-18,outside)
+   y=mix(y,H*(.49+.16*flight),outside)
+   const exit=ease((b-.84)/.42)
+   x=mix(x,18,exit)
+   y=mix(y,H*.44,exit)
+  }
+  return {arrival,flight,x,y}
  }
  function route(t){
   const W=innerWidth,H=innerHeight
@@ -375,13 +328,13 @@ function start(){
   const open=reduced?1:enter*(1-leave)
   const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
   const approach=ease((H*1.58-g.top-lag)/(.66*H))
-  const fall=ease((-g.bottom-lag+.05*H)/(.39*H))
-  const coast=ease((H*1.02-end.top)/(.76*H))
+
+  const coast=ease((H*.96-end.top)/(.7*H))
   const age=ocean(t,end)
-  const handoff=movie?.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
+  const handoff=sea.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
   // Same perspective projection as the sea vertex shader.
   const flight=Math.max(-.82,Math.min(0,age))
-  const depth=movie?2.65:mix(3.37,2.65,ease((W/end.height-.52)/.58))
+  const depth=pondDepth(W/end.height)
   const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
@@ -400,17 +353,19 @@ function start(){
   if(enter>0)y=cy
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
+  const leaf=canopy(t,H,lag,coast)
+  const fall=leaf.arrival*(1-open)
   const track=fall*(1-coast)
-  const card=drift(t,W,H,track)
-  const wrap=card.wrap||0,axes=card.axes||[0,0,0,0]
-  x=mix(x,card.x,fall)
-  y=mix(y,card.y,fall)
-  x=mix(x,W*.66,coast)+W*.08*sin(coast*PI)
+  const wrap=0,axes=[0,0,0,0]
+  x=mix(x,leaf.x,fall)
+  y=mix(y,leaf.y,fall)
+  x=mix(x,W*.5,W<=820?ease((coast-.4)/.6):coast)
   y=mix(y,end.top+seaY*end.height,coast)
+  nature.style.setProperty('--forest',ease((H*1.65-g.top)/H))
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
-  size=mix(size,(W<760?49:76),fall)
+  size=mix(size,(W<=820?46-14*sin(PI*leaf.flight):76),fall)
   size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
@@ -419,7 +374,7 @@ function start(){
    size=mix(mix(12+21*ease((clock-.5)/1.8),Math.min(W*1.72,H*2.16),zoom),Math.min(W*.65,H*.72),back)*(1-reveal)+size*reveal
   }
   // Follow the actual viewport edge when the mobile browser toolbar moves.
-  if(!opening&&!wrap){
+  if(!opening&&!wrap&&track<.2){
    x=Math.min(W-size*.4,Math.max(size*.4,x))
    y=Math.min(H-size*.4,Math.max(size*.4,y))
   }
@@ -434,7 +389,7 @@ function start(){
   y=mix(y,centerY,orbit)
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
-  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*20))
+  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*75))
   if(lastX===undefined||reduced){lastX=x;lastY=y}
   const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
   const smooth=1-Math.exp(-dt*9)
@@ -445,7 +400,9 @@ function start(){
   const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
   const motion=Math.atan2(velocityY,velocityX)
   if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
-  const asLens=Math.max(orbit,bend,open,wrap)<.00001
+  const asLens=track>.9||Math.max(orbit,bend,open)<.00001
+  canvas.style.setProperty('--weight',track)
+  canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
   // During the split
   // the group labels sit in front of the refracting water.
@@ -458,8 +415,9 @@ function start(){
     canvas.width=1
     canvas.height=1
    }
-   canvas.style.backgroundSize=size+'px '+size+'px'
-   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size/2)+'px'
+   const stretch=1+track*(.33*sin(PI*leaf.flight)-.12)
+   canvas.style.backgroundSize=size+'px '+size*stretch+'px'
+   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size*stretch/2)+'px'
   }else{
    canvas.classList.remove('lens')
   }
@@ -470,7 +428,7 @@ function start(){
    scale:mix(Math.min(W,850),span,orbit),
    radius:size*.42*(1-ease(open/.55))
   })
-  composite(wrap?y-axes[1]:null)
+
  }
  function split(t,open,cx,cy,g,parts){
   const divide=ease(open/.53)
