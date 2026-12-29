@@ -283,6 +283,56 @@ function start(){
  // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
+ const career=$('#experience')
+ let focus=0,blend=0,air=0
+ function drift(t,W,H){
+  const section=career.getBoundingClientRect()
+  // Use layout positions, so the tilt never changes which card has focus.
+  const frames=jobs.map(el=>({
+   el,w:el.offsetWidth,h:el.offsetHeight,
+   x:section.left+el.offsetLeft+el.offsetWidth/2,
+   y:section.top+el.offsetTop+el.offsetHeight/2
+  }))
+  const distance=(frames[0].y+frames[1].y)/2-H*.53
+  if(Math.abs(distance)>24)focus=distance<0?1:0
+  blend=mix(blend,focus,1-Math.exp(-dt*5.4))
+  const weight=ease(blend)
+  const crossing=4*weight*(1-weight)
+  const small=W<760
+  if(section.top>H*1.4||section.bottom<-H*.3||reduced)
+   return {x:W/2,y:H/2,front:1,above:true}
+  // Scroll adds a brief gust. The two sheets rock at independent phases
+  // even with no input. Roll trails the lateral displacement.
+  air=mix(air,Math.tanh((scrollY-smoothScroll)/120),1-Math.exp(-dt*4))
+  const theta=t*.77+.16*sin(t*.91)+smoothScroll/H*.62
+  const depth=sin(theta)
+  const projected=frames.map(({el,w,h,x,y},i)=>{
+   const u=t*(.79+i*.055)+i*2.9
+   const sway=sin(u)+.28*sin(1.87*u+.7)
+   const dx=(small?4:15)*sway
+   const dy=(small?10:16)*sin(1.26*u+.8)+4*cos(2.38*u)+air*12
+   const pitch=(small?4.2:6.5)*sin(1.26*u-.47)+2.2*cos(.71*u)+air*5
+   const yaw=(small?5:8)*cos(u-.38)+2.4*sin(1.8*u)
+   const roll=(small?1.05:2.1)*sin(u-.94)+.42*cos(2.2*u)
+   const m=new DOMMatrix()
+   m.m34=-1/(small?1750:1950)
+   m.translateSelf(dx,dy,13*cos(u*.83)).rotateSelf(pitch,yaw,roll)
+   el.style.transform=m.toString()
+   el.style.setProperty('--sheen',(48+3.5*yaw+2*pitch)+'%')
+   // The lens and the glass share local coordinates and perspective.
+   // Pass through the plane beyond the left/right edges, never through text.
+   const rx=w*.5+Math.min(55,W*.051)
+   const ry=h*(.32+.045*sin(u*.61))
+   const p=m.transformPoint(new DOMPoint(rx*cos(theta),ry*depth+.085*h*cos(theta),Math.min(235,w*.28)*depth))
+   return {x:x+p.x/p.w,y:y+p.y/p.w}
+  })
+  return {
+   x:mix(projected[0].x,projected[1].x,weight),
+   y:mix(projected[0].y,projected[1].y,weight)-crossing*Math.min(85,H*.09),
+   front:ease((depth+.8)/1.6),
+   above:sin(theta-.095)>0||crossing>.25
+  }
+ }
  function route(t){
   const W=innerWidth,H=innerHeight
   const lag=scrollY-smoothScroll
@@ -319,32 +369,16 @@ function start(){
   if(enter>0)y=cy
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
-  // Follow a rounded rectangle just beyond the edges of the glass. On
-  // the upper half the water passes behind it, then comes over the lip.
-  const cards=jobs.map(n=>n.getBoundingClientRect())
-  const middle=r=>r.top+r.height/2
-  const a=cards[0],b=cards[1]
-  const transfer=ease(((H*.53-middle(a))/(middle(b)-middle(a))-.16)/.68)
-  const cx=mix(a.left+a.width/2,b.left+b.width/2,transfer)
-  const centerYcard=mix(middle(a),middle(b),transfer)
-  const width=mix(a.width,b.width,transfer)
-  const height=mix(a.height,b.height,transfer)
-  const theta=t*.70+smoothScroll/H*1.95
-  const curve=v=>v/Math.sqrt(.135+.865*v*v)
-  const front=ease((sin(theta)+.24)/.48)
-  const cardX=cx+(width*.5+Math.min(28,W*.036))*curve(cos(theta))
-  const cardY=centerYcard+(height*.5+3)*curve(sin(theta))
-  const jump=sin(PI*transfer)
-  x=mix(x,mix(cardX,W*(.5+.24*sin(theta)),jump),fall)
-  y=mix(y,mix(cardY,H*(.47-.14*jump),jump),fall)
+  const card=drift(t,W,H)
   const track=fall*(1-coast)
-  const depthFront=mix(1,front,track*(1-jump))
+  x=mix(x,card.x,fall)
+  y=mix(y,card.y,fall)
   x=mix(x,W*.66,coast)+W*.08*sin(coast*PI)
   y=mix(y,end.top+seaY*end.height,coast)
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
-  size=mix(size,(W<760?52:82)*(.78+.22*front),fall)
+  size=mix(size,(W<760?49:76)*(.68+.42*card.front),fall)
   size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
@@ -383,7 +417,7 @@ function start(){
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
   // Switch depth at the outer edge of the orbit. During the split
   // the group labels sit in front of the refracting water.
-  const above=depthFront>.5&&open<.61&&orbit<.64
+  const above=(track<.72||card.above)&&open<.61&&orbit<.64
   canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
   if(asLens){
    if(!canvas.classList.contains('lens')){
