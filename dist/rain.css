@@ -108,3 +108,14 @@ body #root #pool .pearl i{background:none;filter:none}
 #water-body.lens{background-image:url(rain.webp);background-repeat:no-repeat;filter:saturate(.4) brightness(1.23)}
 body:has(dialog[open],.viewer) #water-body{visibility:hidden!important}
 footer #showers{position:absolute}
+#root footer{background:#071618 url(weather1.webp) center top/100% 100% no-repeat}
+#impact,#tide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2;filter:none}
+#tide{object-fit:fill}
+#root footer:before{z-index:-1;background:linear-gradient(180deg,#031217 0%,#07171bd9 8%,#06111620 38%,transparent 76%,#0211138c),linear-gradient(100deg,#010b10a8,transparent 70%);animation:none}
+#root footer .wrap{z-index:1}
+#root footer #showers{opacity:.72}
+@media(max-width:700px){#root footer{background-size:auto 100%}}
+@media(max-aspect-ratio:10/9){#root #tide{object-fit:cover;object-position:66% center}}
+#swell{position:absolute;inset:0;z-index:-2;pointer-events:none;width:100%;height:100%;opacity:0;transition:opacity .44s;object-fit:fill}
+@media(max-aspect-ratio:10/9){#root #swell{object-fit:cover;object-position:66% center}}
+@media(max-width:700px){#root footer .wrap{transform:translateY(-6svh)}}

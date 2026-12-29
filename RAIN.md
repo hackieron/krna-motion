@@ -23,3 +23,14 @@ same canvas shades a distance field. The arc has two rounded caps that meet
 when its angular span reaches a full turn. Experience uses an extending
 vertical capsule. The technology icons supply positions for the split
 and reunion. Keep those icons transparent and avoid separate water layers.
+
+The footer loads ocean.js near the viewport. Run python swells.py with
+NumPy and Pillow to regenerate the height and slope texture. The projected
+WebGL grid combines this field with a time-dependent impact, small rain
+waves and spray. The sky and distant shoreline use weather1.webp. The
+impact is procedural, with no offline fluid solver or DLSS dependency.
+
+For software graphics and browsers without WebGL 2, tide.mp4 contains a
+24 fps capture of the impact scene. The separate swell.mp4 ambient loop
+keeps the splash from repeating. Both are muted. Reduced motion uses the
+still environment and skips the ocean simulation.

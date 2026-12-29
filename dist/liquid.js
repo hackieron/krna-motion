@@ -68,31 +68,39 @@ void main(){
   flow=px/scale;
  }
  if(d>w+.028)discard;
- float ripple=noise(flow*16.+.42*t);
- float fine=noise(flow*49.-t*.45);
- float grit=noise(flow*108.+ripple);
- float detail=mix(.13,1.,activeShape);
- float surface=w+detail*(.022*ripple+.008*fine+.004*grit);
- if(d>surface)discard;
- float z=sqrt(max(.000001,surface*surface-d*d))+detail*(.003*ripple+.001*fine);
- vec3 n=normalize(vec3(-dFdx(z)*resolution.x,-dFdy(z)*resolution.y,1.));
+ float ripple=noise(flow*13.+.28*t);
+ float fine=noise(flow*39.-t*.36+vec2(ripple*.65));
+ float grit=noise(flow*82.+fine*.48);
+ float detail=mix(.15,1.,activeShape);
+ float surface=w+detail*(.019*ripple+.006*fine+.002*grit);
+ float edge=surface-d;
+ float aa=max(fwidth(edge),.0001);
+ float z=sqrt(max(.0000001,surface*surface-d*d))+detail*(.0028*ripple+.0008*fine);
+ // Convert the projected height gradient back to physical slope.
+ vec2 slope=vec2(dFdx(z),dFdy(z))*scale*resolution/screen;
+ if(edge< -aa)discard;
+ vec3 n=normalize(vec3(-slope,1.));
  vec3 v=vec3(0.,0.,1.);
  vec3 ref=reflect(-v,n);
- vec3 through=refract(-v,n,1./1.333);
+ vec3 into=refract(-v,n,1./1.333);
+ vec3 exitRay=normalize(2.*into+v);
  vec2 st=vec2(uv.x,1.-uv.y);
- vec3 base=texture(forest,clamp(st*.7+.15+through.xy*.53,.01,.99)).rgb;
+ vec2 samplePoint=clamp(st*.74+.13+vec2(1.,-1.)*exitRay.xy*.49,.01,.99);
+ vec3 base=textureLod(forest,samplePoint,1.25).rgb;
  vec2 env=vec2(.5+.46*ref.x,.5-.47*ref.y);
- vec3 light=texture(forest,env).rgb;
- vec4 art=texture(project,vec2(env.x,1.-env.y));
- light=mix(light,art.rgb,art.a*.55*orbit);
- float fresnel=.025+.975*pow(1.-max(n.z,0.),5.);
- vec3 result=mix(base*.72,light*1.55,.23+fresnel*.75);
- result+=light*pow(max(0.,ref.y),8.)*1.45;
- result+=vec3(pow(max(0.,dot(ref,normalize(vec3(-.4,.72,.56)))),45.));
+ vec3 light=textureLod(forest,env,1.).rgb;
+ vec4 art=textureLod(project,vec2(env.x,1.-env.y),1.).rgba;
+ light=mix(light,art.rgb,art.a*.58*orbit);
+ float fresnel=.0204+.9796*pow(1.-clamp(n.z,0.,1.),5.);
+ float sun=max(0.,dot(ref,normalize(vec3(.45,.72,.56))));
+ vec3 radiance=mix(base*base*.76,light*light*2.1,.12+.88*fresnel);
+ radiance+=light*light*pow(max(0.,ref.y),7.)*1.8;
+ radiance+=vec3(.8*pow(sun,32.)+2.6*pow(sun,140.));
+ vec3 result=sqrt(radiance/(1.+radiance*.72));
  vec2 coords=p/max(.00001,2.38*radius/scale)+.5;
  vec4 glass=texture(lens,coords);
  float absorb=smoothstep(0.,.16,max(activeShape,split));
- color=mix(vec4(glass.rgb,glass.a),vec4(result,.87+.13*fresnel),absorb);
+ color=mix(vec4(glass.rgb,glass.a),vec4(result,(.89+.11*fresnel)*smoothstep(-aa,aa,edge)),absorb);
 }`
 export function liquid(canvas){
  let last=null
@@ -132,7 +140,7 @@ export function liquid(canvas){
  function draw(state){
   last=state
   const {time,orbit,fall,phase,split,scale,radius,x,y,parts}=state
-  const ratio=Math.min(1,1250/Math.max(innerWidth,innerHeight))
+  const ratio=Math.min(devicePixelRatio,1.65,1620/Math.max(innerWidth,innerHeight))
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.uniform2f(loc('resolution'),w,h)

@@ -1,4 +1,4 @@
-import {liquid} from './liquid.js?v=5'
+import {liquid} from './liquid.js?v=6'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -171,9 +171,65 @@ function start(){
  })
 
  const jobs=[...document.querySelectorAll('.job')]
- const sea=surface($('footer'),'impact')
-
- let hit=null,descent=null
+ const footer=$('footer')
+ const sea=add(footer,'canvas','impact')
+ sea.setAttribute('aria-hidden','true')
+ let simulate=null, movie=null, ambient=null, descent=null,prevOcean=0
+ function backup(){
+  if(movie||reduced)return
+  sea.hidden=true
+  movie=add(footer,'video','tide')
+  movie.playsInline=true
+  movie.muted=true
+  movie.preload='auto'
+  movie.setAttribute('aria-hidden','true')
+  movie.src='tide.mp4'
+  ambient=add(footer,'video','swell')
+  ambient.playsInline=true
+  ambient.loop=ambient.muted=true
+  ambient.setAttribute('aria-hidden','true')
+  ambient.src='swell.mp4'
+  movie.addEventListener('timeupdate',()=>{
+   if(movie.currentTime>5.35&&ambient.paused)ambient.play().catch(()=>{})
+  })
+  ambient.addEventListener('playing',()=>ambient.style.opacity='1')
+ }
+ async function setup(){
+  if(reduced)return
+  try{simulate=(await import('./ocean.js')).makeSea(sea)}catch(error){console.warn(error)}
+  if(!simulate)backup()
+  sea.addEventListener('webglcontextlost',backup)
+ }
+ const nearby=new IntersectionObserver(entries=>{
+  if(entries.some(e=>e.isIntersecting)){nearby.disconnect();setup()}
+ },{rootMargin:'150% 0px'})
+ nearby.observe(footer)
+ function ocean(t,end){
+  if(end.top>innerHeight*.34){
+   descent=null
+   if(movie&&movie.currentTime>0){
+    movie.pause();movie.currentTime=0
+    ambient.pause();ambient.style.opacity='0'
+   }
+  }
+  if(end.top>innerHeight||reduced)return -5
+  const join=end.top<innerHeight*.18
+  if(movie){
+   if(movie.error)movie.hidden=true
+   if(join&&movie.hidden&&descent===null)descent=t
+   if(join&&descent===null&&movie.readyState>=2){
+    descent=t
+    movie.play().catch(()=>{movie.hidden=true})
+   }
+   return descent===null?-5:movie.hidden?t-descent-.82:movie.currentTime-.82
+  }
+  // Do not skip the contact frames after a slow GPU warm-up or a background tab.
+  if(descent!==null&&t-prevOcean>.065)descent+=t-prevOcean-.065
+  prevOcean=t
+  const age=descent===null?-5:t-descent-.82
+  if(simulate&&simulate(t,age)&&join&&descent===null)descent=t
+  return age
+ }
  // One screen-space anchor drives the lens, the split origin and the sea impact.
  // Section bounds are sampled each frame so accordion and viewport changes
  // cannot strand the water at a stale document coordinate.
@@ -190,9 +246,12 @@ function start(){
   const approach=ease((H*1.5-g.top)/(.66*H))
   const fall=ease((H*.28-g.bottom)/(.65*H))
   const coast=ease((H*1.22-end.top)/(.96*H))
-  if(end.top<=H*.24&&descent===null)descent=t
-  if(end.top>H*.33){descent=null;hit=null}
-  const landing=descent===null?0:clamp((t-descent)/.82)**2
+  const age=ocean(t,end)
+  const handoff=movie?.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
+  // Same perspective projection as the sea vertex shader.
+  const flight=Math.max(-.82,Math.min(0,age))
+  const depth=movie?2.65:mix(3.37,2.65,ease((W/end.height-.52)/.58))
+  const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
   const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
@@ -212,13 +271,12 @@ function start(){
   if(W<760)x=mix(x,W*.922,nearText)
   y=mix(y,H*(.45+.19*sin(t*1.4)),fall)
   x+=stream*W*.019*sin(9*y/H-t*1.8)
-  x=mix(x,W*.58,coast)+W*.12*sin(coast*PI)
-  y=mix(y,H*.24,coast)
-  y=mix(y,end.top+.82*end.height,landing)
+  x=mix(x,W*.66,coast)+W*.08*sin(coast*PI)
+  y=mix(y,end.top+seaY*end.height,coast)
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
-  size=mix(size,54,coast)
+  size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
    x=mix(W*.5,x,reveal)
@@ -230,9 +288,6 @@ function start(){
    x=Math.min(W-size*.4,Math.max(size*.4,x))
    y=Math.min(H-size*.4,Math.max(size*.4,y))
   }
-  if(landing>=.999&&hit===null)hit=t
-  if(landing<.97)hit=null
-  if(hit!==null)size*=1-ease((t-hit)*7)
   const angle=phase
   const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
   const span=side*1.46
@@ -260,7 +315,7 @@ function start(){
   }else{
    canvas.classList.remove('lens')
   }
-  const opacity=1-.60*release*(1-enter)
+  const opacity=(1-.60*release*(1-enter))*(1-handoff)
   canvas.style.opacity=opacity
   if(!asLens)render({
    x,y,time:t,orbit,phase,fall:stream,split:open,parts,
@@ -277,65 +332,6 @@ function start(){
    n.style.opacity=ease((f-.52)*2.1)
    parts.set([g.left+x+dx,g.top+y+dy,n.firstChild.offsetWidth*.425*Math.sqrt(f)],i*3)
   })
- }
- function ocean(t){
-  const [w,h]=clear(sea)
-  const age=hit===null?-1:t-hit
-  function ring(x,y,r,p){
-   sea.strokeStyle='rgba(223,253,255,'+.8*(1-p)+')'
-   sea.beginPath();sea.ellipse(x,y,r,r*.18,0,0,tau);sea.stroke()
-   if(p<.24){
-    for(let j=0;j<8;j++){
-     const a=j*tau/8
-     sea.fillStyle='#eaffffac';sea.beginPath()
-     sea.arc(x+r*cos(a),y+r*.18*sin(a)-r*(.5+sin(j)**2)*sin(p*13),Math.min(2,r*.1),0,tau);sea.fill()
-    }
-   }
-  }
-  for(let i=0;i<95;i++){
-   const p=(t*(.62+i%5*.2)+i*.314)%1
-   ring(w*((i*.618)%1),h*(.46+.54*((i*.753)%1)),p*(12+i%37),p)
-  }
-
-  // Splash crown and ballistic spray share the contact point with the falling mesh.
-  if(age>=0&&age<1.18){
-   const u=age/1.18
-   const cx=w*.58,cy=h*.82,unit=Math.min(w*.21,128)
-   const lift=Math.max(0,sin(Math.min(1,u*1.8)*PI))
-   const radius=unit*(.15+.62*Math.sqrt(u))
-   sea.save()
-   sea.translate(cx,cy)
-   sea.globalAlpha=1-ease(u)
-   const shine=sea.createLinearGradient(0,-lift*unit*.58,0,4)
-   shine.addColorStop(0,'#ffffffea')
-   shine.addColorStop(.23,'#dcedef96')
-   shine.addColorStop(.64,'#091c2660')
-   shine.addColorStop(1,'#c4d9de30')
-   for(let side=-1;side<=1;side+=2){
-    sea.beginPath()
-    for(let j=0;j<=120;j++){
-     const a=PI*j/120
-     const crest=.35+.16*cos(11*a+side)+.07*sin(19*a+age*9)
-     sea.lineTo(radius*cos(a),side*radius*.21*sin(a)-unit*lift*crest)
-    }
-    sea.quadraticCurveTo(0,side*radius*.56,radius,0)
-    sea.fillStyle=shine;sea.fill()
-   }
-   if(drop.naturalWidth)for(let j=1;j<44;j++){
-    const a=j*2.4
-    const speed=1.8+sin(j*12)*1.1
-    const height=unit*(speed*u-3.25*u*u)
-    if(height<=0)continue
-    const r=unit*(.009+.029*(sin(j*4)+1))
-    const d=unit*(.18+u*(1.3+sin(j)*.6))
-    sea.drawImage(drop,d*cos(a)-r,d*.22*sin(a)-height-r,2*r,2*r)
-   }
-   sea.restore()
-  }
-  for(let j=0;j<4;j++){
-   const p=(age-j*.14)/2
-   if(p>0&&p<1)ring(w*.58,h*.82,p*w*.27,p)
-  }
  }
  let prev=-100
  function tick(now){
@@ -356,8 +352,7 @@ function start(){
     job.style.zIndex=depth>0?2:0
    })
   }
-  if(visible($('footer'))&&!reduced)ocean(t)
-  else if(!visible($('footer')))hit=null
+
  }
  tick(performance.now())
  if(reduced){addEventListener('scroll',()=>tick(performance.now()));addEventListener('resize',()=>tick(performance.now()))}
