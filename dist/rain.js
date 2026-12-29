@@ -1,4 +1,4 @@
-import {liquid} from './liquid.js?v=6'
+import {liquid} from './liquid.js?v=7'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -103,14 +103,25 @@ ready()
 // Use the same centerline on devices without WebGL2.
 function software(canvas){
  const c=canvas.getContext('2d')
- return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts})=>{
+ // Bound the offscreen work to the travelling drop instead of filtering
+ // a viewport-sized reflection on each animation frame.
+ const stamp=document.createElement('canvas')
+ stamp.width=stamp.height=256
+ const brush=stamp.getContext('2d')
+ let painted=false
+ return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion})=>{
   const [w,h]=clear(c)
   if(!drop.naturalWidth)return
+  if(!painted){
+   brush.filter='saturate(.3) brightness(1.3)'
+   brush.drawImage(drop,0,0,256,256)
+   painted=true
+  }
   if(split){
    function bead(x,y,r){
     if(r<1)return
     const diameter=r*2.38
-    c.drawImage(drop,x-diameter/2,y-diameter/2,diameter,diameter)
+    c.drawImage(stamp,x-diameter/2,y-diameter/2,diameter,diameter)
    }
    bead(x,y,radius)
    for(let i=0;i<parts.length;i+=3)bead(parts[i],parts[i+1],parts[i+2])
@@ -121,7 +132,13 @@ function software(canvas){
   function disc(a,b,r){
    c.moveTo(a+r,b);c.arc(a,b,r,0,tau)
   }
-  if(orbit||fall){
+  if(fall&&!orbit){
+   for(let i=0;i<=20;i++){
+    const u=i/20,d=radius*fall*2.4*u
+    const theta=motion+.46*sin(t*2)*u
+    disc(x-d*cos(theta),y-d*sin(theta),radius*(1-.82*u*fall))
+   }
+  }else if(orbit){
    const path=a=>.303+orbit*(.025*sin(3*a-1.71*t)+.015*sin(5*a-2.3*t))
    for(let i=-110;i<=110;i++){
     const a=phase+PI*orbit*i/110,v=.59*fall*i/110
@@ -134,9 +151,11 @@ function software(canvas){
    for(let i=0;i<parts.length;i+=3)disc(parts[i],parts[i+1],parts[i+2])
   }
   c.clip()
-  c.filter='saturate(.28) brightness(1.3)'
-  c.drawImage(drop,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
-  c.filter='none'
+  if(!orbit){
+   c.translate(x,y)
+   c.rotate(motion)
+   c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
+  }else c.drawImage(stamp,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
   c.restore()
  }
 }
@@ -162,14 +181,42 @@ function start(){
  pool.innerHTML='<h2>Tech stack</h2><div class="poolGrid"></div>'
  const grid=$('.poolGrid')
  const icons='react typescript javascript react expo reactquery maplibre php laravel mysql postgresql redis git docker code postman claude'.split(' ')
- const items=Array.from(document.querySelectorAll('.skills p span'),(s,i)=>{
-  const node=add(grid,'div','skill'+i)
+ const names=Array.from(document.querySelectorAll('.skills p span'),s=>s.textContent)
+ const items=[]
+ const groups=[
+  ['Database',[9,10,11]],
+  ['API',[7,8,5,15,13]],
+  ['Interface',[0,1,2,3,4,6]]
+ ]
+ function technology(parent,i,group){
+  const node=add(parent,'div','skill'+i)
   node.className='pearl'
   node.innerHTML='<i><img alt="" src="icons/'+icons[i]+'.svg"></i><span></span>'
-  node.lastChild.textContent=s.textContent
-  return node
+  node.lastChild.textContent=names[i]
+  items.push({node,group})
+ }
+ groups.forEach(([label,indices],group)=>{
+  const section=add(grid,'section','stack'+group)
+  add(section,'h3','stacklabel'+group).textContent=label
+  indices.forEach(i=>technology(section,i,group))
  })
-
+ // These tools are used across all three layers.
+ const shared=add(grid,'div','shared-tools')
+ shared.setAttribute('aria-label','Tools used across all three groups')
+ ;[12,14,16].forEach((i,group)=>technology(shared,i,group))
+ const parts=new Float32Array(items.length*3)
+ let metrics=[]
+ function measure(){
+  metrics=items.map(({node,group})=>{
+   const icon=node.firstChild
+   return {node,group,x:node.offsetLeft+icon.offsetLeft+icon.offsetWidth/2,
+    y:node.offsetTop+icon.offsetTop+icon.offsetHeight/2,r:icon.offsetWidth*.417}
+  })
+ }
+ measure()
+ const resize=new ResizeObserver(measure)
+ resize.observe(grid)
+ document.fonts.ready.then(measure)
  const jobs=[...document.querySelectorAll('.job')]
  const footer=$('footer')
  const sea=add(footer,'canvas','impact')
@@ -230,22 +277,25 @@ function start(){
   if(simulate&&simulate(t,age)&&join&&descent===null)descent=t
   return age
  }
+ let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
+ let lastX,lastY,velocityX=0,velocityY=0
  // One screen-space anchor drives the lens, the split origin and the sea impact.
- // Section bounds are sampled each frame so accordion and viewport changes
+ // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
  function route(t){
   const W=innerWidth,H=innerHeight
+  const lag=scrollY-smoothScroll
   const g=grid.getBoundingClientRect(),end=$('footer').getBoundingClientRect()
   const stage=travel?.getBoundingClientRect()
   const project=$('.film')?.getBoundingClientRect()
-  const enter=ease((H*.84-g.top)/(.47*H))
-  const leave=ease((H*.7-g.bottom)/(.42*H))
+  const enter=ease((H*.92-g.top-lag)/(.66*H))
+  const leave=ease((H*.45-g.bottom-lag)/(.50*H))
   const open=reduced?1:enter*(1-leave)
-  const release=project?ease((H*1.28-project.bottom)/(.84*H)):1
-  const approach=ease((H*1.5-g.top)/(.66*H))
-  const fall=ease((H*.28-g.bottom)/(.65*H))
-  const coast=ease((H*1.22-end.top)/(.96*H))
+  const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
+  const approach=ease((H*1.58-g.top-lag)/(.66*H))
+  const fall=ease((-g.bottom-lag+.05*H)/(.39*H))
+  const coast=ease((H*1.02-end.top)/(.76*H))
   const age=ocean(t,end)
   const handoff=movie?.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
   // Same perspective projection as the sea vertex shader.
@@ -255,9 +305,9 @@ function start(){
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
   const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
-  const stream=fall*(1-coast)*(1-open)
+
   const side=stage?.width||W*.6
-  const phase=t*.72+scrollY/H*1.3
+  const phase=t*.72+smoothScroll/H*1.3
   const ox=stage?stage.left+side*.5:W*.5
   const oy=stage?stage.top+stage.height*.5:H*.5
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
@@ -269,13 +319,32 @@ function start(){
   if(enter>0)y=cy
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
-  y=mix(y,H*(.45+.19*sin(t*1.4)),fall)
-  x+=stream*W*.019*sin(9*y/H-t*1.8)
+  // Follow a rounded rectangle just beyond the edges of the glass. On
+  // the upper half the water passes behind it, then comes over the lip.
+  const cards=jobs.map(n=>n.getBoundingClientRect())
+  const middle=r=>r.top+r.height/2
+  const a=cards[0],b=cards[1]
+  const transfer=ease(((H*.53-middle(a))/(middle(b)-middle(a))-.16)/.68)
+  const cx=mix(a.left+a.width/2,b.left+b.width/2,transfer)
+  const centerYcard=mix(middle(a),middle(b),transfer)
+  const width=mix(a.width,b.width,transfer)
+  const height=mix(a.height,b.height,transfer)
+  const theta=t*.70+smoothScroll/H*1.95
+  const curve=v=>v/Math.sqrt(.135+.865*v*v)
+  const front=ease((sin(theta)+.24)/.48)
+  const cardX=cx+(width*.5+Math.min(28,W*.036))*curve(cos(theta))
+  const cardY=centerYcard+(height*.5+3)*curve(sin(theta))
+  const jump=sin(PI*transfer)
+  x=mix(x,mix(cardX,W*(.5+.24*sin(theta)),jump),fall)
+  y=mix(y,mix(cardY,H*(.47-.14*jump),jump),fall)
+  const track=fall*(1-coast)
+  const depthFront=mix(1,front,track*(1-jump))
   x=mix(x,W*.66,coast)+W*.08*sin(coast*PI)
   y=mix(y,end.top+seaY*end.height,coast)
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
+  size=mix(size,(W<760?52:82)*(.78+.22*front),fall)
   size=mix(size,end.height*.138/depth,coast)
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
@@ -297,12 +366,25 @@ function start(){
   // the arc rolls back into the travelling drop.
   x=mix(x,centerX,orbit)
   y=mix(y,centerY,orbit)
-  const parts=new Float32Array(items.length*3)
+  // A damped moving center and a shorter-lived velocity keep a tail
+  // through direction changes, without tying frame speed to scroll events.
+  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14))
+  if(lastX===undefined||reduced){lastX=x;lastY=y}
+  const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
+  const smooth=1-Math.exp(-dt*9)
+  velocityX=mix(velocityX,(nx-lastX)/Math.max(dt,.001),smooth)
+  velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
+  lastX=x=nx;lastY=y=ny
+  const speed=Math.hypot(velocityX,velocityY)
+  const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
+  const motion=Math.atan2(velocityY,velocityX)
   if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
-  const morph=Math.max(orbit,stream,open)
-  const asLens=morph===0
+  const asLens=Math.max(orbit,bend,open)<.00001
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
-  canvas.style.zIndex=asLens?(opening?9991:1):'auto'
+  // Switch depth at the outer edge of the orbit. During the split
+  // the group labels sit in front of the refracting water.
+  const above=depthFront>.5&&open<.61&&orbit<.64
+  canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
   if(asLens){
    if(!canvas.classList.contains('lens')){
     canvas.classList.add('lens')
@@ -315,44 +397,53 @@ function start(){
   }else{
    canvas.classList.remove('lens')
   }
-  const opacity=(1-.60*release*(1-enter))*(1-handoff)
+  const opacity=(1-.12*nearText)*(1-handoff)
   canvas.style.opacity=opacity
   if(!asLens)render({
-   x,y,time:t,orbit,phase,fall:stream,split:open,parts,
-   scale:orbit?span:stream?H:Math.min(W,850),
-   radius:size*.42*(1-ease(open))
+   x,y,time:t,orbit,phase,fall:bend,split:open,parts,motion,quality,
+   scale:mix(Math.min(W,850),span,orbit),
+   radius:size*.42*(1-ease(open/.55))
   })
  }
  function split(t,open,cx,cy,g,parts){
-  items.forEach((n,i)=>{
-   const x=n.offsetLeft+n.offsetWidth/2,y=n.offsetTop+n.firstChild.offsetHeight/2
-   const f=ease(open*1.25-(i%5)*.06)
-   const dx=(cx-x)*(1-f),dy=(cy-y)*(1-f)+4*sin(t*1.4+i)*f
-   n.style.transform='translate('+dx+'px,'+dy+'px) scale('+(.15+.85*f)+')'
-   n.style.opacity=ease((f-.52)*2.1)
-   parts.set([g.left+x+dx,g.top+y+dy,n.firstChild.offsetWidth*.425*Math.sqrt(f)],i*3)
-  })
+  const divide=ease(open/.53)
+  const spacing=Math.min(g.width*.26,235)
+  const lift=Math.min(innerHeight*.095,85)
+  for(let i=0;i<metrics.length;i++){
+   const {node,group,x,y,r}=metrics[i]
+   const f=ease((open-.45-.035*(i%3))/.48)
+   const offset=group-1
+   const hubX=cx+offset*spacing*divide
+   const hubY=cy+lift*divide*(offset===0?-.55:.35)
+   const px=mix(hubX,x,f)+offset*22*sin(PI*f)
+   const py=mix(hubY,y,f)+3.5*sin(t*1.35+i)*f-24*sin(PI*f)
+   node.style.transform='translate3d('+(px-x)+'px,'+(py-y)+'px,0) scale('+(.25+.75*f)+')'
+   node.style.opacity=ease((f-.42)/.52)
+   parts[i*3]=g.left+px
+   parts[i*3+1]=g.top+py
+   parts[i*3+2]=mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
+  }
  }
  let prev=-100
  function tick(now){
   if(!reduced)requestAnimationFrame(tick)
-  if(now-prev<32)return
+  const elapsed=now-prev
+  if(elapsed<14&&!reduced)return
   prev=now
   const t=reduced?0:now/1000
-  if(!reduced&&visible($('footer')))rain(showers,t,.44*ease(1-$('footer').getBoundingClientRect().top/innerHeight))
+  dt=Math.min(.16,elapsed*.001)
+  smoothScroll=mix(smoothScroll,scrollY,reduced?1:1-Math.exp(-dt*12))
+  if(elapsed<600&&!document.hidden){
+   average+=.045*(elapsed-average)
+   if(now-lastAdjustment>1500){
+    if(average>22)quality=Math.max(.55,quality-.12)
+    else if(average<18)quality=Math.min(1,quality+.06)
+    lastAdjustment=now
+   }
+  }
+  if(!reduced&&visible(footer))rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
   else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
-  if(visible($('#experience'))){
-
-   jobs.forEach((job,i)=>{
-    const y=job.offsetTop+job.offsetHeight*.5+$('#experience').getBoundingClientRect().top
-    const a=reduced?0:(y/innerHeight-.5)*6.28
-    const depth=cos(a)
-    job.style.transform='translate3d('+sin(a)*(innerWidth<760?4:15)+'%,'+(sin(t+i)*4+Math.sin(a*.5)*44)+'px,'+((depth-1)*115)+'px) rotateY('+(-sin(a)*14)+'deg)'
-    job.style.zIndex=depth>0?2:0
-   })
-  }
-
  }
  tick(performance.now())
  if(reduced){addEventListener('scroll',()=>tick(performance.now()));addEventListener('resize',()=>tick(performance.now()))}

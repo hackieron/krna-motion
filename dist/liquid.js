@@ -18,8 +18,9 @@ float noise(vec2 p){
             mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y)-.5;
 }
 uniform vec2 screen,anchor;
-uniform float scale,radius,orbit,fall,split,phase;
+uniform float scale,radius,orbit,fall,split,phase,motion;
 uniform vec3 parts[17];
+flat in int beadID;
 uniform sampler2D lens;
 const float TAU=6.2831853;
 float joinWater(float a,float b,float k){
@@ -50,16 +51,26 @@ void main(){
   d=length(q-path(a,t));
   w=mix(w,.036+.013*sin(3.*a-2.6*t)+.007*cos(5.*a-t),sqrt(orbit));
   flow=mat2(cos(t*.84),-sin(t*.84),sin(t*.84),cos(t*.84))*q;
- }else if(fall>0.){
-  float v=clamp(p.y,-.59*fall,.59*fall);
-  float bend=fall*(.023*sin(v*9.-t*2.)+.009*sin(v*21.-t*3.));
-  d=length(p-vec2(bend,v));
-  w=mix(w,.039+.009*cos(13.*v-3.*t),fall);
-  flow=vec2(p.x,p.y*.52-t*.31);
+ }else if(fall>0.&&split==0.){
+  // Taper continuously from the head along a bent, trailing centerline.
+  vec2 dir=vec2(cos(motion),sin(motion));
+  vec2 local=vec2(-dot(p,dir),dot(p,vec2(-dir.y,dir.x)));
+  float reach=2.4*w*fall;
+  float u=clamp(local.x/max(.0001,reach),0.,1.);
+  float bend=.42*sin(t*2.)*u*u*reach;
+  d=length(local-vec2(u*reach,bend));
+  w*=inversesqrt(1.+.8*fall)*(1.-.82*fall*u);
+  flow=local+vec2(-t*.094,0.);
+ }else if(split>=1.){
+  vec3 b=parts[beadID];
+  d=length(px-b.xy)/scale;
+  w=b.z/scale;
+  flow=px/scale;
  }else if(split>0.){
   float field=d-w;
   for(int i=0;i<17;i++){
    vec3 b=parts[i];
+   if(b.z<.3)continue;
    float dist=(length(px-b.xy)-b.z)/scale;
    field=joinWater(field,dist,.018*sin(split*3.14159)+.0001);
   }
@@ -114,9 +125,24 @@ export function liquid(canvas){
   gl.attachShader(program,sh)
  }
  shader(gl.VERTEX_SHADER,`#version 300 es
- void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`)
+ uniform vec3 parts[17];
+ uniform vec2 screen;
+ uniform float split;
+ flat out int beadID;
+ void main(){
+  beadID=gl_InstanceID;
+  vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+  if(split>=1.){
+   vec3 bead=parts[gl_InstanceID];
+   vec2 corner=vec2(gl_VertexID%2,gl_VertexID/2)*2.-1.;
+   p=((bead.xy+corner*(bead.z+6.))/screen*2.-1.)*vec2(1.,-1.);
+  }
+  gl_Position=vec4(p,0.,1.);
+ }`)
  shader(gl.FRAGMENT_SHADER,fragment)
- gl.linkProgram(program);gl.useProgram(program)
+ gl.linkProgram(program)
+ if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program)
  const loc=name=>gl.getUniformLocation(program,name)
  function plate(src){
   const texture=gl.createTexture(),img=new Image()
@@ -139,20 +165,28 @@ export function liquid(canvas){
  return draw
  function draw(state){
   last=state
-  const {time,orbit,fall,phase,split,scale,radius,x,y,parts}=state
-  const ratio=Math.min(devicePixelRatio,1.65,1620/Math.max(innerWidth,innerHeight))
+  const {time,orbit,fall,phase,split,scale,radius,x,y,parts,quality,motion}=state
+  const ratio=Math.min(Math.max(1.25,devicePixelRatio),2.5,2400/Math.max(innerWidth,innerHeight))*quality
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.uniform2f(loc('resolution'),w,h)
   gl.uniform2f(loc('screen'),innerWidth,innerHeight)
   gl.uniform2f(loc('anchor'),x,y)
-  for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius}))gl.uniform1f(loc(key),value)
+  for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius,motion}))gl.uniform1f(loc(key),value)
   if(split)gl.uniform3fv(loc('parts[0]'),parts)
   const project=projects[document.querySelector('.color-1')?1:document.querySelector('.color-2')?2:0]
   ;[forest,project,lens].forEach((texture,i)=>{
    gl.activeTexture(gl.TEXTURE0+i)
    gl.bindTexture(gl.TEXTURE_2D,texture)
   })
-  gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)
+  gl.disable(gl.SCISSOR_TEST)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  if(!split){
+   const pad=Math.ceil((orbit?scale*.86:radius*(1.4+2.7*fall)+scale*.026)*ratio)
+   gl.enable(gl.SCISSOR_TEST)
+   gl.scissor(Math.floor(x*ratio)-pad,h-Math.floor(y*ratio)-pad,pad*2+2,pad*2+2)
+  }
+  if(split>=1)gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,17)
+  else gl.drawArrays(gl.TRIANGLES,0,3)
  }
 }

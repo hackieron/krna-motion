@@ -119,3 +119,41 @@ footer #showers{position:absolute}
 #swell{position:absolute;inset:0;z-index:-2;pointer-events:none;width:100%;height:100%;opacity:0;transition:opacity .44s;object-fit:fill}
 @media(max-aspect-ratio:10/9){#root #swell{object-fit:cover;object-position:66% center}}
 @media(max-width:700px){#root footer .wrap{transform:translateY(-6svh)}}
+
+/* The three application layers share one positioning context with the water. */
+#pool .poolGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;width:90%;gap:0;align-items:start}
+.poolGrid section{display:grid;gap:clamp(10px,1.4vw,20px);align-content:start;padding:0 8%}
+.poolGrid section+section{border-left:1px solid #e6ffff26}
+.poolGrid h3{font-size:clamp(24px,2.6vw,38px);letter-spacing:-.04em;margin-bottom:20px}
+#pool .pearl{display:flex;gap:clamp(12px,1.55vw,25px);font-size:clamp(15px,1.28vw,18px);align-items:center;justify-content:flex-start;will-change:transform}
+#pool .pearl i{width:clamp(60px,5.8vw,78px);flex:none}
+#pool .pearl img{width:38%}
+#pool .pearl:hover:before,#pool .pearl:hover:after{width:35%;left:0;top:25%}
+#shared-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff26;padding-top:22px;margin-top:30px}
+#shared-tools .pearl{padding-left:8%}
+#root .lower .glass-job.job{
+ isolation:isolate;position:relative;width:min(83%,960px);margin:clamp(72px,14vh,175px) auto;
+ padding:clamp(30px,4.4vw,68px);border-radius:clamp(24px,3.5vw,48px);
+ background:linear-gradient(125deg,#e5ffff38,#11292d73 56%,#bcf6ff38);
+ box-shadow:inset 0 1px 4px white,inset 0 -4px 14px #bdfaff66,0 5px 1px #83bfd055,0 24px 60px #011a1b88;
+ border:1px solid #ebfcffc9;backdrop-filter:blur(14px) saturate(.6);transform:none
+}
+#root .glass-job:after{content:"";position:absolute;inset:5px;pointer-events:none;border-radius:inherit;border:1px solid #ffffff42;box-shadow:inset 1px 1px 2px #ffffff45,inset -1px -1px 4px #baf6ff44}
+#root .glass-job .glint{pointer-events:none;z-index:-1;opacity:.46}
+#root .glass-job h3{font-size:clamp(26px,3.1vw,50px);line-height:1.13;letter-spacing:-.045em}
+#root .glass-job small{font-size:clamp(15px,1.48vw,21px);line-height:1.4;letter-spacing:0}
+#root .glass-job small:last-child{font-size:14px;color:#cde1e2}
+#root .glass-job .job-detail{display:block;margin-top:1.6rem}
+#root .glass-job li{color:#ebf4f5;font-size:clamp(15px,1.14vw,18px);line-height:1.55}
+#root .glass-job .tags{margin:24px 0 0}
+#root .glass-job .tags span{background:#06141d3d;border:1px solid #ffffff64}
+#root #experience{padding-block:9vh}
+@media(max-width:760px){
+ #pool .poolGrid{width:96%}
+ .poolGrid section{padding:0 2%;gap:15px}
+ .poolGrid h3{font-size:clamp(18px,5vw,24px);margin-bottom:6px}
+ #pool .pearl{flex-direction:column;gap:5px;text-align:center;font-size:12px}
+ #pool .pearl i{width:60px}
+ #shared-tools .pearl{padding:0}
+ #root .lower .glass-job.job{width:97%;padding:28px 22px}
+}
