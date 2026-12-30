@@ -174,3 +174,17 @@ footer #showers{position:absolute}
 }
 #near-water{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18);z-index:1000}
 body:has(dialog[open],.viewer) #near-water{display:none}
+
+/* Avoid re-filtering the whole viewport on slow compositors. */
+:root.economy #nature {filter:none;background-color:#04101a;background-blend-mode:soft-light}
+:root.economy #nature:before {background-color:#081b19;background-blend-mode:soft-light}
+:root.economy :is(#water-body,#near-water,.leaf,#opening img) {filter:none!important}
+:root.economy #water-body.lens,:root.economy #root .pearl i {background-image:url(still.webp?v=2)}
+:root.economy #opening:after,:root.economy #root :is(.crystal,.job,.channels a,.channels button) {
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+}
+:root.lite #root * {animation:none!important;scroll-behavior:auto}
+:root.lite #root [data-reveal] {opacity:1;visibility:visible}
+:root.lite body #root #pool .pearl i {background:url(still.webp?v=2) center/contain no-repeat}
+:root.lite #ribbons,:root.lite #nature:before {transition:opacity .3s}
+:root.lite #root #pool .pearl {will-change:auto}

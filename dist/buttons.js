@@ -94,7 +94,7 @@ export function wetButtons(reduced){
  function draw(now){
   frame=0
   if(!visible.size)return
-  if(now-last<16&&!reduced){request();return}
+  if(now-last<(document.documentElement.classList.contains("economy")?48:16)&&!reduced){request();return}
   last=now
   let width=0,height=0
   const tiles=[]

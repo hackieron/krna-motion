@@ -1,16 +1,20 @@
-import {contactWave} from './ink.js?v=4'
-import {ribbons} from './ribbons.js?v=2'
-import {wetButtons} from './buttons.js'
+import {contactWave} from './ink.js?v=5'
+import {ribbons} from './ribbons.js?v=3'
+import {wetButtons} from './buttons.js?v=2'
 import {camera,frameForest,projectView} from './camera.js?v=3'
 import {pointerWater} from './pointer.js'
-import {makeLeaf} from './canopy.js?v=4'
+import {makeLeaf} from './canopy.js?v=5'
 import {liquid} from './liquid.js?v=12'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 const {sin,cos,PI}=Math, tau=PI*2
-const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-const texture=reduced?'still.webp?v=2':'rain.webp?v=2'
+const lite=document.documentElement.classList.contains("lite")
+const reduced=lite||matchMedia('(prefers-reduced-motion: reduce)').matches
+const economy=()=>document.documentElement.classList.contains('economy')
+if(navigator.hardwareConcurrency<=4)
+ document.documentElement.classList.add('economy')
+const texture=reduced||economy()?'still.webp?v=2':'rain.webp?v=2'
 function add(parent,tag,id){
  const element=document.createElement(tag)
  element.id=id
@@ -35,7 +39,8 @@ function visible(node){
 }
 function rain(ctx,t,strength){
  const [w,h]=clear(ctx)
- for(let i=1;i<=Math.min(550,w*.48);i++){
+ const count=Math.min(economy()?160:550,w*.48)
+ for(let i=1;i<=count;i++){
   const speed=.4+(i%13)/14
   const y=((i*.618+t*speed)%1)*(h+80)-40
   const x=((i*113.51-y*.18)%(w+100)+w+100)%(w+100)-50
@@ -80,6 +85,7 @@ function intro(){
   const scale=1+depth*4.2
   const focus=innerHeight*(.08+.42*ease(t/2.38))
   peers.forEach((bead,i)=>{
+   if(economy()&&i>7){bead.hidden=true;return}
    const layer=.28+((i*17)%23)/17
    const side=i%2?1:-1
    const x=innerWidth*(.5+.12*sin(chase*tau)*(layer-1)+side*(.055+(i*7%13)*.043)*scale)+sin(i+t)*7
@@ -105,7 +111,7 @@ drop.alt=''
 drop.src=texture
 if(!reduced&&!location.hash&&!scrollY)intro()
 ready()
-try{wetButtons(reduced)}catch(error){console.warn(error)}
+try{if(!lite)wetButtons(reduced)}catch(error){console.warn(error)}
 
 // Use the same centerline on devices without WebGL2.
 function software(canvas){
@@ -117,7 +123,12 @@ function software(canvas){
  const brush=stamp.getContext('2d')
  let painted=false
  return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
-  const [w,h]=clear(c)
+  const w=innerWidth,h=innerHeight
+  const ratio=economy()?Math.min(.75,850/Math.max(w,h)):1
+  const cw=Math.round(w*ratio),ch=Math.round(h*ratio)
+  if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
+  c.setTransform(cw/w,0,0,ch/h,0,0)
+  c.clearRect(0,0,w,h)
   if(!drop.naturalWidth)return
   if(!orbit&&!split&&!wrap){
    const width=radius*2.38
@@ -201,13 +212,13 @@ function start(){
  canvas.setAttribute('aria-hidden','true')
  root.before(canvas)
  let render
- try{render=liquid(canvas)}catch(error){
+ try{if(!lite)render=liquid(canvas)}catch(error){
   console.warn(error)
   const replacement=canvas.cloneNode()
   canvas.replaceWith(replacement)
   canvas=replacement
  }
- if(!render)render=software(canvas)
+ if(!lite&&!render)render=software(canvas)
  $('.signet').src='still.webp?v=2'
  const pool=add($('.lower'),'section','pool')
  $('#experience').before(pool)
@@ -237,6 +248,26 @@ function start(){
  const shared=add(grid,'div','shared-tools')
  shared.setAttribute('aria-label','Tools used across all three groups')
  ;[12,14,16].forEach((i,group)=>technology(shared,i,group))
+ // Lite pages use the static leaf and bead artwork and only repaint on resize.
+ if(lite){
+  canvas.remove()
+  const footer=$('footer')
+  const wave=contactWave(footer,true)
+  const resize=new ResizeObserver(()=>{
+   currents({pan:0},0,0,1)
+   wave(0,.7,1)
+  })
+  resize.observe(footer)
+  const forest=new IntersectionObserver(entries=>{
+   for(const entry of entries){
+    const show=entry.isIntersecting
+    nature.style.setProperty('--forest',show?1:0)
+    $('#ribbons').style.visibility=show?'hidden':'visible'
+   }
+  })
+  forest.observe($('#experience'))
+  return
+ }
  const parts=new Float32Array(items.length*3)
  let metrics=[]
  function measure(){
@@ -291,7 +322,7 @@ function start(){
  const nearby=new IntersectionObserver(async entries=>{
   if(!entries.some(e=>e.isIntersecting)||reduced)return
   nearby.disconnect()
-  try{simulate=(await import('./pond.js?v=3')).makePond(sea)}catch(error){console.warn(error)}
+  try{simulate=(await import('./pond.js?v=4')).makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
   sea.addEventListener('webglcontextlost',backup,{once:true})
  },{rootMargin:'150% 0px'})
@@ -456,7 +487,8 @@ function start(){
   const speed=Math.hypot(velocityX,velocityY)
   const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
   const motion=Math.atan2(velocityY,velocityX)
-  if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
+  const poolVisible=visible(pool)
+  if(poolVisible||(!reduced&&open>0))split(t,open,x-g.left,y-g.top,g,parts)
   const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
   pointer.update({x,y,size,t,orbit:loop,phase:angle,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
 
@@ -481,9 +513,9 @@ function start(){
    canvas.classList.remove('lens')
   }
   const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
-  canvas.style.opacity=leaf.active?0:opacity
-  if(!asLens&&opacity>.001)render({
-   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality,wrap,axes,view,
+  canvas.style.opacity=leaf.active||(reduced&&!poolVisible)?0:opacity
+  if(!asLens&&opacity>.001&&!leaf.active&&(!reduced||poolVisible))render({
+   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality:economy()?Math.min(.52,quality):quality,wrap,axes,view,
    scale:mix(Math.min(W,850),span,loop),
    radius:size*.42*(1-ease(open/.55))
   })
@@ -515,8 +547,9 @@ function start(){
  let prev=-100
  function tick(now){
   if(!reduced)requestAnimationFrame(tick)
+  if(document.hidden||(!reduced&&window.projectDive?.progress===1))return
   const elapsed=now-prev
-  if(elapsed<14&&!reduced)return
+  if(!reduced&&elapsed<(economy()?31:14))return
   prev=now
   const t=reduced?0:now/1000
   dt=Math.min(.16,elapsed*.001)
@@ -524,6 +557,7 @@ function start(){
   if(elapsed<600&&!document.hidden){
    average+=.045*(elapsed-average)
    if(now-lastAdjustment>1500){
+    if(average>32)document.documentElement.classList.add('economy')
     if(average>22)quality=Math.max(.55,quality-.12)
     else if(average<18)quality=Math.min(1,quality+.06)
     lastAdjustment=now
@@ -534,7 +568,17 @@ function start(){
   route(t)
  }
  tick(performance.now())
- if(reduced){addEventListener('scroll',()=>tick(performance.now()));addEventListener('resize',()=>tick(performance.now()))}
+ if(reduced){
+  let pending=false
+  function schedule(){
+   if(pending)return
+   pending=true
+   requestAnimationFrame(now=>{pending=false;tick(now)})
+  }
+  addEventListener('scroll',schedule,{passive:true})
+  addEventListener('resize',schedule)
+  document.addEventListener('visibilitychange',schedule)
+ }
 }
 function ready(){
  if($('.skills'))start()

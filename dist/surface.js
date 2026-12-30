@@ -1,4 +1,4 @@
-import {reflection} from './reflection.js?v=2'
+import {reflection} from './reflection.js?v=3'
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
 export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
  const {useState,useRef,useLayoutEffect}=React
@@ -26,7 +26,7 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
    const src=document.querySelector('.story.s'+id+':not([inert]) h2')||document.querySelector('.focus-project .caption>span')
    const fromTitle=src?.getBoundingClientRect()
    const fromScreen=document.querySelector('.machine')?.getBoundingClientRect()
-   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+   const reduced=html.classList.contains("lite")||matchMedia('(prefers-reduced-motion: reduce)').matches
    const draw=reflection(find('canvas'),id)
    const model=control.current
    const state={progress:0,center:0,line:0,width:0,id}
@@ -36,6 +36,7 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
    const original=history.state
    history.pushState({...original,waterProject:id},'',location.href)
    const start=performance.now()
+   let lastReflection=-Infinity
    let leave=0,initial=1,frame,prev=0,impact=0,landing=0,touched=false
    function reverse(){
     if(leave)return
@@ -116,7 +117,8 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
        animation.onfinish=()=>bead.remove()
       }
      }
-     if(p>.39&&r.bottom>0){
+     if(p>.39&&r.bottom>0&&(!html.classList.contains("economy")||now-lastReflection>=48)){
+      lastReflection=now
       draw(img,reduced?0:now*.001,elapsed,reduced||!touched?0:1)
      }
     }

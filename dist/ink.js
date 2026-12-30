@@ -1,4 +1,4 @@
-import {ribbons} from './ribbons.js?v=2'
+import {ribbons} from './ribbons.js?v=3'
 
 export function contactWave(footer,reduced){
  const scene=document.createElement('div')
@@ -27,7 +27,7 @@ export function contactWave(footer,reduced){
   let shade
   function floor(time){
     const w=width,h=height,top=h*(w<800?.64:.54),depth=h-top
-    const scale=Math.min(2,devicePixelRatio)
+    const scale=document.documentElement.classList.contains("economy")?1:Math.min(2,devicePixelRatio)
     if(plane.width!==Math.round(w*scale)||plane.height!==Math.round(h*scale)){
       plane.width=Math.round(w*scale)
       plane.height=Math.round(h*scale)

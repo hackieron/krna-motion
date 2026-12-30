@@ -204,7 +204,7 @@ export function makePond(canvas){
  return (t,age)=>{
   if(loaded!==2||gl.isContextLost())return false
   const aspect=canvas.clientWidth/canvas.clientHeight
-  const h=Math.min(1080,Math.round(canvas.clientHeight*Math.min(1.35,devicePixelRatio)),Math.round(Math.sqrt((mobile?540000:1120000)/aspect)))
+  const h=Math.min(1080,Math.round(canvas.clientHeight*Math.min(1.35,devicePixelRatio)),Math.round(Math.sqrt((document.documentElement.classList.contains("economy")?280000:mobile?540000:1120000)/aspect)))
   const w=Math.round(aspect*h)
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)

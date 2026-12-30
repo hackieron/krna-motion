@@ -174,7 +174,7 @@ export function reflection(canvas,id){
  const light=[[.29,1,.72],[1,.51,.19],[.72,.46,1]][id]
  return (img,t,age,power)=>{
   if(!img?.naturalWidth||!canvas.clientWidth)return
-  const ratio=Math.min(2,devicePixelRatio,1750/canvas.clientWidth)
+  const ratio=document.documentElement.classList.contains("economy")?Math.min(1,850/canvas.clientWidth):Math.min(2,devicePixelRatio,1750/canvas.clientWidth)
   const w=Math.round(canvas.clientWidth*ratio),h=Math.round(canvas.clientHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
   const image=img.getBoundingClientRect(),plane=canvas.getBoundingClientRect()

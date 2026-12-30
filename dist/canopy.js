@@ -282,7 +282,7 @@ function mesh(canvas,index){
  let width=0
  return (rect,bend,twist,contact,wet,t,amount,slip,view)=>{
   if(ready<2||gl.isContextLost())return false
-  const w=Math.min(1600,Math.round(rect.width*Math.min(2,devicePixelRatio*1.25)))
+  const w=Math.min(document.documentElement.classList.contains("economy")?660:1600,Math.round(rect.width*Math.min(2,devicePixelRatio*1.25)))
   if(width!==w){canvas.width=width=w;canvas.height=Math.round(w/1.5);gl.viewport(0,0,w,canvas.height)}
   gl.useProgram(program)
   gl.uniform4fv(loc('camera'),view.camera)
@@ -305,11 +305,11 @@ function blade(canvas,index){
  let last
  return (rect,bend,twist,contact,wet,t,amount,slip)=>{
   if(!img.naturalWidth)return false
-  const w=Math.min(1104,Math.round(rect.width*1.5)),h=Math.round(w/1.5)
+  const w=Math.min(document.documentElement.classList.contains("economy")?550:1104,Math.round(rect.width*1.5)),h=Math.round(w/1.5)
   if(!amount&&w===canvas.width&&Math.abs(bend-last)<.0015)return true
   last=amount?NaN:bend
   canvas.width=w;canvas.height=h
-  const n=90
+  const n=w<=550?44:90
   ctx.setTransform(w,0,0,h,0,0)
   ctx.beginPath()
   for(const v of [1,-1])for(let k=0;k<=n;k++){
@@ -378,7 +378,7 @@ export function makeLeaf(el,index){
   const bend=.018*kick+.022*sin(1.37*t+index*2)+.009*cos(2.16*t)+.042*deflection
   const twist=.26+.19*sin(t*.85+index*2.5)
   const view=rig(u,bend,twist,index,slide)
-  if(near){
+  if(near&&rect.bottom>0&&rect.top<innerHeight){
    if(numeral)numeral.style.transform=`translateY(${-bend*32}%) skewX(${bend*15}deg) scaleY(${1-.025*load})`
    const ok=draw?.(rect,bend,twist,u,load,t,amount,slip,view)
    active=gpu&&ok&&amount>0
