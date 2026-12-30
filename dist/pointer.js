@@ -57,6 +57,11 @@ export function pointerWater(reduced){
   const goal=q?Math.max(0,Math.min(1,(24-q.gap)/24)):0
   join+=(goal-join)*(1-Math.exp(-dt*21))
   if(q){dx=q.x-x;dy=q.y-y}
+  const view=scene?.view
+  const tint=view?.tint||0
+  const rgb=(color,grey)=>color.map(v=>Math.round(grey*(1-tint)+v*255*tint)).join(',')
+  const light=rgb(view?.shallow||[1,1,1],232)
+  const dark=rgb(view?.deep||[1,1,1],74)
   c.clearRect(0,0,144,144)
   c.save();c.translate(72,72)
   if(join>.02){
@@ -69,21 +74,21 @@ export function pointerWater(reduced){
    c.lineTo(d,w*1.25)
    c.bezierCurveTo(d*.67,0,d*.4,0,0,w)
    c.closePath()
-   c.fillStyle='rgba(97,195,236,'+join*.65+')'
+   c.fillStyle='rgba('+light+','+join*.65+')'
    c.fill()
    c.restore()
    c.beginPath();c.arc(dx,dy,10+join*5,0,Math.PI*2)
-   c.strokeStyle='rgba(187,239,255,'+(.65*Math.sin(join*Math.PI))+')'
+   c.strokeStyle='rgba('+light+','+(.65*Math.sin(join*Math.PI))+')'
    c.stroke()
   }
   c.translate(dx*join,dy*join)
   c.scale(1-.72*join,1-.72*join)
   const g=c.createRadialGradient(-3,-4,0,0,0,9)
-  ;['#ffffff','#9cdfffaa','#2576a899','#093d62ce','#ccffff'].forEach((v,i)=>g.addColorStop([0,.18,.54,.81,1][i],v))
+  ;['#fff','rgba('+light+',.88)','rgba('+dark+','+(.17+.5*tint)+')','rgba('+dark+',.8)','rgba('+light+',.95)'].forEach((v,i)=>g.addColorStop([0,.18,.54,.81,1][i],v))
   c.shadowColor='#001a31';c.shadowBlur=6
   c.beginPath();c.arc(0,0,9,0,Math.PI*2)
   c.fillStyle=g;c.fill()
-  c.strokeStyle='#d6faff';c.lineWidth=.85;c.stroke()
+  c.strokeStyle='rgba('+light+',.94)';c.lineWidth=.85;c.stroke()
   c.restore()
   frame=requestAnimationFrame(paint)
  }
@@ -105,6 +110,10 @@ export function pointerWater(reduced){
   for(let i=0;i<2;i++){
    const wave=document.createElement('i')
    wave.className='click-wave'
+   const view=scene?.view
+   const tone=view?.tint>.05?view.shallow.map(x=>Math.round(x*255)).join(','):'230,240,238'
+   wave.style.borderColor='rgba('+tone+',.76)'
+   wave.style.boxShadow='0 0 7px rgba('+tone+',.3),inset 0 0 9px rgba('+tone+',.26)'
    wave.style.left=x+'px';wave.style.top=y+'px'
    wave.style.animationDelay=i*100+'ms'
    document.body.append(wave)
@@ -121,7 +130,7 @@ export function pointerWater(reduced){
  },{passive:true})
  return {update:s=>{
   scene=s
-  canvas.style.filter=s.view.clearDrop>0||s.pond<innerHeight?'grayscale(1)':''
+  canvas.style.filter=s.view.tint<.01?'grayscale(1)':'none'
  },kick:(r,t)=>{
   if(!impact)return 0
   const dt=t-impact.time-Math.hypot(r.left+r.width*.5-impact.x,r.top+r.height*.5-impact.y)/1900

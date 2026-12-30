@@ -1,3 +1,4 @@
+import {ribbons} from './ribbons.js'
 import {wetButtons} from './buttons.js'
 import {camera,frameForest,projectView} from './camera.js'
 import {pointerWater} from './pointer.js'
@@ -186,6 +187,7 @@ function software(canvas){
 function start(){
  const root=$('#root'),nature=add(document.body,'div','nature')
  document.body.prepend(nature)
+ const currents=ribbons(nature,reduced)
  const showers=surface($('footer'),'showers')
  const travel=$('.travel')
  const chapterView=projectView($('.theater'),reduced)
@@ -379,6 +381,7 @@ function start(){
   chapterView(view,t,orbit,open,dt)
   canvas.style.setProperty('--saturation',.5+.55*view.tint)
   frameForest(nature,view)
+  currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
   if(!reduced && end.top<H){
    const pivot=.395+.942/depth
    for(const node of [sea,$('#pond-ripples')])if(node){
