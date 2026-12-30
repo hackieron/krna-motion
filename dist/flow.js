@@ -1,4 +1,4 @@
-import {common,relief} from './water.js?v=2'
+import {common,relief} from './water.js?v=3'
 // The travelling drop, the streams it throws up, and small loose drops, as
 // one body for water.js. Every tube is a row of a table that stack.js fills:
 //
@@ -26,7 +26,8 @@ uniform mat3 pull,unpull; // stretch and squash of the drop, and back
 uniform vec3 trail; // direction it moves in, taper of its tail
 uniform mat3 body; // axes the drop keeps from the ring
 uniform vec4 ladder; // height of column 0, height step, blend distance, tear of the drop
-uniform float drift,anchor,fade;
+uniform float close; // 1 on a leaf, where the drop is calm and clear
+uniform float drift,anchor,fade,neck; // neck: how far its tail is drawn out, in radii
 vec4 tubeA(int i,int j){return texelFetch(table,ivec2(i,j*2),0);}
 vec4 tubeB(int i,int j){return texelFetch(table,ivec2(i,j*2+1),0);}
 // Place in the colour cycle: blue in the pool, green at the tips.
@@ -68,7 +69,7 @@ vec3 surface(int i,int j,float b,out vec4 trait,out vec4 current){
   float back=max(0.,-dot(dir.xy,trail.xy));
   vec3 q=dir*drop.z;
   q=mix(q,vec3(trail.xy*dot(q.xy,trail.xy),0.),min(.72,back*back*trail.z*.75));
-  q.xy-=trail.xy*back*back*trail.z*drop.z*.5;
+  q.xy-=trail.xy*(back*back*trail.z*.5+neck*pow(back,5.))*drop.z;
   p=pull*q+vec3(drop.xy,0.);dir=normalize(unpull*dir);
   W=mix(drop.z*w,drop.z*.62,drop.w);look=vec3(W,ladder.w,1.);
   c=mix(drop.z*w*vec2(cos(b),sin(b)),p.xz-vec2(drop.x,0.),drop.w);
@@ -103,7 +104,7 @@ vec3 surface(int i,int j,float b,out vec4 trait,out vec4 current){
  }
  W=look.x;
  float settled=j==0?drop.w:1.;
- vec2 fold=relief(U*.221+c.x*.24,c,drift*.1515,W,length(dir.xy),mix(.12,.12+look.y,settled),look.y*settled);
+ vec2 fold=relief(U*.221+c.x*.24,c,drift*.1515,W,length(dir.xy),mix(.12-.08*close,.12+look.y,settled),look.y*settled);
  trait=vec4(j==0?mix(still*.221,tone(p.y,p.y,0.),drop.w):tone(mix(p.y,tubeA(i,j).w,own),p.y,own*sin(float(j)*2.4)),W,fold.y*settled,look.z);
  current=vec4(U/.72,c,heading);
  return p+dir*fold.x;
@@ -133,14 +134,16 @@ layout(location=3) in vec4 current;
 out vec3 p,n;out vec4 k,flowing;
 void main(){p=point;n=normal;k=trait;flowing=current;gl_Position=project(point);}`
 const look={
- head:'uniform float drift,lift,fine,shift,vivid,pale;uniform vec2 eye;in vec4 flowing;',
+ head:'uniform float drift,lift,fine,shift,vivid,pale,close;uniform vec2 eye;in vec4 flowing;',
  eye:'vec3(eye,-5.)',
  current:`vec2 e=flowing.yz;
  vec3 g=vec3((flowing.x+e.x*1.5+drift)*13.,e*62.+vec2(t*.2,-t*.3)),along=vec3(cos(flowing.w),sin(flowing.w),0.),up=cross(N,along);`,
  tint:'vec3 plain=vec3(.80,.95,.88);T=mix(T,plain,pale);T2=mix(T2,plain,pale);',
- onto:'q.xy*view.z',an:'(k.x+shift)',lift:'lift',
+ // On a leaf the picture is right behind the water: a gentle magnifier.
+ near:'off=mix(off,vec2(-N.x,N.y)*th*view.z*.17,close);',thin:'*(1.-.55*close)',body:'(1.-.90*close)',onto:'q.xy*view.z',an:'(k.x+shift)',lift:'lift',
  // Streams that are not chosen sink back, the chosen one lights up.
- finish:'c=c*mix(1.,1.14,vivid)+mix(T,vec3(1),.12)*(1.-exp(-th*7.))*.24*vivid;c*=mix(.42,1.,min(k.w,1.))+.3*max(0.,k.w-1.);',
+ // Against a leaf a clear drop is told by its dark edge.
+ finish:'c*=1.-close*.62*pow(1.-facing,1.6);c=c*mix(1.,1.14,vivid)+mix(T,vec3(1),.12)*(1.-exp(-th*7.))*.24*vivid;c*=mix(.42,1.,min(k.w,1.))+.3*max(0.,k.w-1.);',
  fade:'*mix(.5,1.,min(k.w,1.))',
  speck:'*seed.z',dots:'uniform float shift;'
 }

@@ -1,13 +1,15 @@
-import {contactWave} from './ink.js?v=7'
+import {contactWave} from './ink.js?v=8'
 import {ribbons} from './ribbons.js?v=5'
-import {heroWater,orient,stillWater} from './hero.js?v=2'
-import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=1'
+import {heroWater,orient,stillWater} from './hero.js?v=3'
+import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=2'
 import {wetButtons} from './buttons.js?v=3'
 import {camera,frameForest,projectView} from './camera.js?v=3'
-import {pointerWater} from './pointer.js?v=5'
-import {makeLeaf} from './canopy.js?v=6'
+import {pointerWater} from './pointer.js?v=6'
+import {makeLeaf} from './canopy.js?v=7'
+import {makeDescent} from './descent.js?v=1'
+import {makePond,pondDepth,pondLine} from './pond.js?v=6'
 import {liquid} from './liquid.js?v=14'
-import {decay,pace} from './motion.js?v=1'
+import {GRAVITY,decay,pace} from './motion.js?v=1'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -259,13 +261,13 @@ function start(){
  const lane=[-.1,1.1]
  const field=$('.flow-stage')
  const leaves=[...document.querySelectorAll('#experience .leaf')]
- const models=leaves.map(makeLeaf)
+ const blades=leaves.map(makeLeaf),descent=makeDescent(blades,reduced)
  const pointer=pointerWater(reduced)
  const footer=$('footer')
  const waveScene=contactWave(footer,reduced)
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
- let simulate=null,descent=null,prevOcean=0
+ let simulate=null
  // Use the same forest plate for software rendering and GPU reflections.
  function backup(){
   sea.hidden=true
@@ -280,84 +282,51 @@ function start(){
     const p=(t*(.6+i%4*.16)+i*.361)%1
     crest(w*(.12+.76*((i*.627)%1)),h*(.64+.36*((i*.736)%1)),p*(14+i%33),p)
    }
-   const y=h*(.395+.942/pondDepth(w/h))
+   const y=h*pondLine(pondDepth(w/h))
    if(age>0&&age<2.6){
     for(let i=0;i<4;i++){
      const p=(age-i*.14)/2
      if(p>0&&p<1)crest(w/2,y,p*Math.min(w*.4,340),p)
     }
     if(drop.naturalWidth)for(let i=0;i<36;i++){
-     const v=age*(1+sin(i)*.32)-age*1.8*age
+     // Heights in shares of the pond, under the same gravity as the drop.
+     const v=age*(.38+sin(i)*.16)-.5*GRAVITY*age*age
      if(v<=0)continue
      const r=2+i%7
-     ripples.drawImage(drop,w/2+cos(i)*age*160-r,y-v*240-r,2*r,2*r)
+     ripples.drawImage(drop,w/2+cos(i)*age*160-r,y-v*h-r,2*r,2*r)
     }
    }
    return true
   }
  }
- const nearby=new IntersectionObserver(async entries=>{
+ const nearby=new IntersectionObserver(entries=>{
   if(!entries.some(e=>e.isIntersecting)||reduced)return
   nearby.disconnect()
-  try{simulate=(await import('./pond.js?v=5')).makePond(sea)}catch(error){console.warn(error)}
+  try{simulate=makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
   sea.addEventListener('webglcontextlost',backup,{once:true})
  },{rootMargin:'150% 0px'})
  nearby.observe(footer)
- const pondDepth=aspect=>mix(3.05,2.66,ease((aspect-.52)/.58))
- function ocean(t,end){
-  if(end.top>innerHeight*.35)descent=null
-  if(end.top>innerHeight||reduced)return -5
-  // Keep the falling drop visible on slow frames, then let the wave spread in real time.
-  if(descent!==null&&prevOcean-descent<.82&&t-prevOcean>.15)descent+=t-prevOcean-.15
-  prevOcean=t
-  const age=descent===null?-5:t-descent-.82
-  if(simulate && (age<1.65 || end.top>innerHeight*.17)){
-   const ready=simulate(t,age)
-   if(ready&&end.top<innerHeight*.17&&descent===null)descent=t
-  }
-  return age
+ // The pond is drawn while it can be seen, until the last scene covers it.
+ function ocean(t,end,drop){
+  if(end.top>innerHeight||reduced||!simulate||drop.spread===1)return
+  simulate(t,drop.age,{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)})
  }
  let smoothScroll=scrollY,dt=1/60
- let lastX,lastY,velocityX=0,velocityY=0,arrived=false,veil=0
+ let lastX,lastY,velocityX=0,velocityY=0
  // One screen-space anchor drives the lens, the split origin and the sea impact.
  // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
- // Map scrolling to two contact intervals separated by a free fall.
- function canopy(t,H,lag,coast){
-  const rects=leaves.map(el=>el.getBoundingClientRect())
-  const mobile=innerWidth<=820
-  const positions=rects.map((r,i)=>{
-   if(mobile)return (.58*H-r.top-lag)/(.56*H)
+ // How far the page has passed the two leaves, for the forest's parallax.
+ function passed(H,lag){
+  const [a,b]=blades.map((blade,i)=>{
+   const r=blade.measure()
+   if(innerWidth<=820)return (.58*H-r.top-lag)/(.56*H)
    const offset=.54*H-r.top-r.height*.5-lag
    return .32+offset/((i&&offset>0 ? .42 : .72)*H)
   })
-  const [a,b]=positions
-  const arrival=ease((a+.52)/.52)
-  const flight=clamp((a-.84)/Math.max(.05,a-b-.84))
-  const points=rects.map((r,i)=>{
-   const slide=ease(positions[i]/.84)
-   const u=.32+.68*slide
-   const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
-   const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0&&arrived?1:0
-   const pt=models[i](t,r,u,load,amount,reduced?0:slide,pointer.kick(r,t))
-   pt.y+=pt.radius*(-.33+.95*clamp((u-.89)/.11)**2)
-   return pt
-  })
-  const [first,second]=points
-  let x=mix(first.x,second.x,flight)
-  let y=mix(first.y,second.y,flight*flight)
-  if(mobile){
-   // Keep the lens in the outer margin while the copy passes it.
-   const outside=ease(flight/.16)*ease((1-flight)/.18)
-   x=mix(x,innerWidth-18,outside)
-   y=mix(y,H*(.49+.16*flight),outside)
-   const exit=ease((b-.84)/.42)
-   x=mix(x,18,exit)
-   y=mix(y,H*.44,exit)
-  }
-  return {arrival,flight,x,y,active:first.active||second.active,radius:first.radius,strip:first.active?first.strip:second.strip}
+  return {arrival:ease((a+.52)/.52),flight:clamp((a-.84)/Math.max(.05,a-b-.84))}
  }
  function route(t){
   const W=innerWidth,H=innerHeight
@@ -371,15 +340,14 @@ function start(){
   const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
 
   const coast=W<=820?ease((H*.96-end.top)/(.7*H)):ease((H*.34-end.top)/(.165*H))
-  const age=ocean(t,end)
-  const handoff=sea.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
-  // Same perspective projection as the sea vertex shader.
-  const flight=Math.max(-.82,Math.min(0,age))
-  const depth=pondDepth(W/end.height)
-  const impact=.395+.942/depth
-  const spread=ease((age+.02)/1.65)
-  if(end.top<H)waveScene(t,impact,reduced?1:spread*ease((H*.35-end.top)/(.18*H)))
-  const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
+  const depth=pondDepth(W/end.height),impact=pondLine(depth)
+  const leaf=passed(H,lag)
+  // The drop beyond the stack: leaf, leaf, pond.
+  const drop=descent.step({W,H,called:stack.called,from:stack.bead||{x:0,y:-99,r:20},home:{x:stack.lane,y:H*.42,r:stack.laneR},
+   pool:{top:end.top,height:end.height,hit:{x:W/2,y:end.top+impact*end.height,r:.072*end.height/depth}},kick:pointer.kick,quality:pace.quality},t,dt)
+  const age=drop.age
+  ocean(t,end,drop)
+  if(end.top<H)waveScene(t,impact,drop.spread)
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
   // The opening opens the ring by its own clock. After that stack.js decides.
@@ -387,7 +355,6 @@ function start(){
 
   const side=stage?.width||W*.6
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
-  const leaf=canopy(t,H,lag,coast)
   const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
   chapterView(view,t,script??stack.grown,open,dt)
   canvas.style.setProperty('--saturation',.5+.55*view.tint)
@@ -402,13 +369,8 @@ function start(){
    }
   }
   nature.style.setProperty('--forest',ease((clock-4.4)/1.18))
-  // Where the drop goes after the stack: down the margin, onto the leaf, and
-  // from there into the pond.
-  const fall=leaf.arrival,track=fall*(1-coast)
-  const exit={x:mix(stack.lane,leaf.x,fall),y:mix(H*.42,leaf.y,fall),follow:14+track*75}
-  exit.x=mix(exit.x,W*.5,W<=820?ease((coast-.4)/.6):coast)
-  exit.y=mix(exit.y,end.top+seaY*end.height,coast)
-  exit.r=.42*view.zoom*mix(mix(stack.laneR*2.2,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall),end.height*.138/depth,coast)
+  // Beside the heading until descent.js takes it on.
+  const exit=drop.own?drop:{x:stack.lane,y:H*.42,r:stack.laneR,follow:14}
   // The falling drop of the opening.
   let x=stage?stage.left+side*.3:W*.5,y=stage?stage.top+side*.75:H*.5,size=Math.max(42,side*.123)*view.zoom
   if(clock<6.6){
@@ -444,15 +406,12 @@ function start(){
    project:theater.classList.contains('color-1')?1:theater.classList.contains('color-2')?2:0,
    frame:$('.live-device')?.getBoundingClientRect(),solid:1-sink,still:reduced,...surrounding
   })
-  // The leaf draws its own drop, once this one has reached it.
-  arrived=stack.way>3.8&&(arrived||Math.hypot(bead.x-leaf.x,bead.y-leaf.y)<leaf.radius*1.5)
-  veil=leaf.active?mix(veil,1,decay(26,dt)):0
-  const clarity=(1-handoff)*(1-veil)*(1-ease((dive?.progress||0)/.44))
+  const clarity=1-ease((dive?.progress||0)/.44)
   // In front of the page near the projects and the leaf, behind it by the text.
-  const front=stack.way>3.02||stack.way<1.9
-  stack.draw({t:reduced?2:t,W,H,opacity:clarity,seated:ring.scene?.seat,front,hidden:script!==null,...surrounding})
+  const front=drop.own?drop.front:stack.way>3.02||stack.way<1.9
+  stack.draw({t:reduced?2:t,W,H,opacity:clarity,seated:ring.scene?.seat,front,hidden:script!==null,leaves:blades.filter(b=>b.canvas&&b.rect.bottom>0&&b.rect.top<H),...surrounding})
   if(!ring.water)stillStack(pool)
-  pointer.update({t,ring:ring.scene,view,leaf,strips:stack.strips,opacity:1-handoff,pond:end.top+end.height*.65})
+  pointer.update({t,ring:ring.scene,view,leaf:drop,strips:drop.shown?stack.strips:[],opacity:clarity,pond:end.top+end.height*(impact-.06)})
   // The old drop is left for the opening, and for browsers without WebGL 2.
   const old=script!==null&&orbit<.14||opening&&clock<5.7
   if(!old&&(ring.water||orbit>.14||reduced)){
@@ -462,11 +421,11 @@ function start(){
   }
   if(!old){
    x=bead.x;y=bead.y;size=water.radius/.42
-   const soft=clarity*(1-ease(orbit/.14))
+   const soft=clarity*(1-ease(orbit/.14))*(!drop.own||drop.shown?1:0)
    canvas.style.visibility='visible';canvas.style.opacity=soft
    canvas.style.zIndex=front?1000:'auto'
    canvas.classList.remove('lens')
-   if(soft>.001)render({x,y,time:t,fall:0,motion:0,view,radius:water.radius})
+   if(soft>.001)render({x,y,time:t,fall:0,motion:0,quality:pace.quality,view,radius:water.radius})
    return
   }
   // A damped moving center and a shorter-lived velocity keep a tail

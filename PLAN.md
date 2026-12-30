@@ -67,7 +67,7 @@ predate the ribbon and colour decisions.
 - [x] **Water cursor** (added by the owner between steps 3 and 4). The mouse
   pointer is a sloshing drop that breaks apart in quick moves and gathers again.
   Look: `prototype/stills/cursor.webp`, notes in `prototype/cursor/NOTES.md`.
-- [ ] **4. Leaf and pond.** Leaf droops under a visible load, drop rolls, hangs,
+- [x] **4. Leaf and pond.** Leaf droops under a visible load, drop rolls, hangs,
   snaps free, leaf springs back. Less idle sway, occasional gusts. Constant
   gravity into the pond, matching splash gravity, soft ripples rather than
   spikes, then the ripples reveal contact.
@@ -239,3 +239,38 @@ next step needs, what is untested.
   75 and 144 Hz.
 - Untested: any real GPU or high refresh display, Safari, Firefox, how it feels
   in the hand, and the delay behind the system cursor on a slow machine.
+
+### Step 4, Leaf and pond
+
+- `dist/descent.js` (new) says where the drop is after the stack: onto leaf 1,
+  leaf 2, into the pond, and back up. `stack.js` still draws it (`exit.own`), so
+  one drop with one material makes the whole trip. Scroll picks the stop, then
+  GRAVITY moves it in page coordinates. Out of sight it may skip stops and enters
+  at the screen edge, which also cures the late drop after a jump.
+- Going up, the leaf dips and throws the drop, and the pond lets it go again.
+  Phones have two extra stops in the margin, where the drop passes behind the copy.
+- `canopy.js` is rewritten: the blade is a curve that turns about its stem, with
+  two springs (slow blade, quick tip). Droop at the tip is about 0.09 rad, idle
+  sway about a tenth of that, with a gust roughly every 11 s. No texture was
+  baked, `veins.webp` was good enough. Leaf green is stronger than before.
+- To show the veins, `hero.js` copies the leaf under the drop into the `device`
+  texture (`under`), and `close` in `flow.js` makes the water clear there.
+- `pond.js`: splash uses GRAVITY, smooth crown, rounded swell, three soft ripple
+  trains. `pondDepth` and `pondLine` place the impact, on phones below the buttons.
+  `ink.js` opens the last scene as an ellipse from there, 0.75 s after the impact.
+- Keep the drop's canvas inside the page (`inside` in stack.js). Past the right
+  edge it made phones widen their layout.
+- Also fixed: the substitute drop had no size after the ring's context was lost,
+  and a leaf that lost its context showed white. It now comes back when restored.
+- Reduced motion shows a still drop hanging from the leaf.
+- Relative cost of a whole frame on the software renderer, hero ring = 1, before
+  in brackets. Phone: leaf 0.35 (0.30), pond 0.89 (0.89), splash 0.98 (0.81),
+  measured before the phone pond lost another 15% of its pixels. Desktop: leaf
+  0.25 (0.21), pond 0.98 (0.78), splash 0.87 (0.66). No new WebGL context.
+- Checked with frame sheets both ways on desktop and phone, and random scrolling.
+- Open: on phones the falling drop crosses the contact buttons for a moment (they
+  stay clickable), and it passes over the header when it enters from the top.
+  Between about 460 and 820 px wide some tool drops of the stack are missing,
+  seen once after a resize. That is step 3 code and was left alone.
+- Untested: any real GPU or phone, Safari, Firefox, and whether the fixed gravity
+  and the weight of the leaf feel right to the owner.

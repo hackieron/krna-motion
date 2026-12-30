@@ -1,5 +1,5 @@
 import {GRAVITY,decay,spring,springs} from './motion.js?v=1'
-import {ringAt} from './hero.js?v=2'
+import {ringAt} from './hero.js?v=3'
 // The journey from the ring to Experience: the ring gathers into a drop, the
 // drop passes About, lands and throws up the streams of "What flows into the
 // work", and everything runs back into one drop.
@@ -8,7 +8,7 @@ import {ringAt} from './hero.js?v=2'
 // always finishes, and can turn round at any moment.
 //
 // `way` counts the stops: 0 the ring, 1 above the About heading, 2 beside the
-// text, 3 landed in the stack, 4 on to the leaf.
+// text, 3 landed in the stack, 4 on to the leaf, where descent.js takes over.
 const {sin,cos,sqrt,hypot,abs,max,min,exp,atan2,PI}=Math
 const clamp=x=>min(1,max(0,x)),mix=(a,b,p)=>a+(b-a)*p
 const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)}
@@ -210,6 +210,7 @@ export function makeStack({pool,ring,reduced}){
  const grow=spring({rate:8,damping:1},1),pace=spring({rate:8,damping:1})
  let goal=0,way=0,calling=false,started=false,ringOn=true,burst=9,drift=0,quiet=0
  let turns=0,P=null,radius=0,vx=0,vy=0,angle=PI/2,anchor=PI*.8,cut=PI*1.8,seat=null,strips=[],settledDrop=0
+ let rest=null,taper=0,close=0,lastDraw=0 // rest: what descent.js says about the drop
  const show=(el,on)=>{if(el.on!==on){el.on=on;el.classList.toggle('on',on)}}
  pick.near=(cx,cy)=>{
   let best=22,found=-1
@@ -222,7 +223,9 @@ export function makeStack({pool,ring,reduced}){
  }
  const glow=v=>v<0?1+v:1+v*.55
  const self={
-  get grown(){return grow.value},get way(){return way},get scene(){return {anchor,cut}},get strips(){return strips},pick,
+  get grown(){return grow.value},get way(){return way},get bead(){return P&&{...P,r:radius}},
+  // True once the drop may leave for the leaves.
+  get called(){return goal===4&&way>3.9},get scene(){return {anchor,cut}},get strips(){return strips},pick,
   onchange(f){redraw=f},
   get lane(){return L?.exit||0},get laneR(){return L?.laneR||20},
   // First half of a frame: decide the goal, move the drop, say how the ring looks.
@@ -246,7 +249,12 @@ export function makeStack({pool,ring,reduced}){
    // The streams run back a little before the drop leaves.
    calling=goal===3&&!tall&&over<H*(calling?.70:.62)
    if(reduced){goal=mark<H*1.4&&over>0?3:goal;way=pace.value=goal;grow.value=goal?0:1}
-   if(!started){started=true;way=pace.value=goal;grow.value=goal?0:1;P=null}
+   if(!started){started=true;way=pace.value=goal;grow.value=goal?0:1;P=goal===4?{x:exit.x,y:-H*.1}:null}
+   // While descent.js has the drop, this journey waits at its end. A jump that
+   // lands beyond the streams goes there at once, and falls in from above.
+   if(exit.own)way=pace.value=4
+   else if(goal===4&&way<3.9&&y>L.bottom&&P&&(P.y<-radius||P.y>H+radius||way<2.4)&&!reduced){way=pace.value=4;P={x:exit.x,y:-H*.1}}
+   if(way===4)grow.value=0
    // The ring breaks at a thin tail, and gathers in a crest away from it.
    if(goal>0&&ringOn){
     ringOn=false
@@ -293,7 +301,7 @@ export function makeStack({pool,ring,reduced}){
    }
    const height=L.reach*L.s/H,fallRate=g/height
    const busy=goal!==3&&(tall?(goal===4?dry.z<1:rises[0].z>0):rises.some(r=>r.z>.02)||loose.some(s=>s.fly>0&&s.fly<1))
-   if(!reduced){
+   if(!reduced&&!exit.own){
     // A jump over several stops skips them.
     const away=goal-way,stop=y>L.bottom||y+H<L.top
     if(abs(away)>1.6&&(!busy||stop)){way=pace.value=goal-Math.sign(away);pace.velocity=0;for(const r of rises)r.z=r.v=0;dry.z=dry.v=0;for(const s of loose){s.value=0;s.fly=1}}
@@ -338,20 +346,25 @@ export function makeStack({pool,ring,reduced}){
    const near=decay(way>3.6?exit.follow:rigid?400:20,dt)
    const px=P.x,py=P.y
    P.x=mix(P.x,want.x,near);P.y=mix(P.y,want.y,near)
+   if(exit.own){P.x=exit.x;P.y=exit.y}
    if(home&&way===0&&grow.value===1)P={x:N0.x,y:N0.y}
    const keep=decay(13,dt),still=rigid&&!tall?0:1
    const ux=still*(P.x-px)/max(dt,.001),uy=still*(P.y-py-(rigid?-(y-quiet):0))/max(dt,.001)
    quiet=y
    vx=mix(vx,ux,keep);vy=mix(vy,uy,keep)
+   if(exit.own){vx=exit.vx;vy=exit.vy}
    const speed=hypot(vx,vy)
-   if(speed>H*.12)angle+=decay(16,dt)*atan2(sin(atan2(vy,vx)-angle),cos(atan2(vy,vx)-angle))
+   const course=exit.own?exit.angle:atan2(vy,vx)
+   if(exit.own||speed>H*.12)angle+=decay(exit.own?24:16,dt)*atan2(sin(course-angle),cos(course-angle))
    // Small drops wobble fast, large ones slowly.
    const size=way<=1?mix(tall?26:R1,R1,way):way<=2?mix(R1,L.laneR,smooth(1.65,2,way)):way<=3?mix(L.laneR,L.R,way-2):mix(L.R,exit.r,smooth(3,3.8,way))
-   radius=mix(radius||size,size,reduced?1:decay(14,dt))
+   radius=exit.own?exit.r:mix(radius||size,size,reduced?1:decay(14,dt))
+   rest=exit.own?exit:null
+   if(rest){press.velocity+=rest.hit;if(reduced)angle=rest.angle}
    if(!dt||reduced){stretch.value=0;press.value=0;bob.value=0}
    else{
     const quick=min(1.7,(66/radius)**.6)
-    stretch.step(min(.75,speed/(H*2.3)),dt*quick);press.step(0,dt*quick);bob.step(0,dt)
+    stretch.step(exit.own&&exit.stretch!==null?exit.stretch:min(.75,speed/(H*2.3)),dt*quick);press.step(0,dt*quick);bob.step(0,dt)
    }
    settledDrop=mix(settledDrop,rigid?1:0,reduced?1:decay(rigid?9:14,dt))
    // Technologies and loose drops.
@@ -386,7 +399,7 @@ export function makeStack({pool,ring,reduced}){
    return {grown:grow.value,anchor,cut,bead:P,radius}
   },
   // Second half: draw. The ring has already drawn itself if any of it is left.
-  draw({t,W,H,hidden,economy,quality,opacity,ribbons,camera,seated,front}){
+  draw({t,W,H,hidden,economy,quality,opacity,ribbons,camera,seated,front,leaves}){
    if(!L||!ring.water)return
    if(seated)seat=seated
    // Reach the colours of the stack the short way round.
@@ -399,7 +412,7 @@ export function makeStack({pool,ring,reduced}){
    const wet=way>2.99&&way<3.01
    const up=wet&&(tall?rises[0].z<.999&&dry.z<.999:rises.some(r=>r.z>.004))||loose.some(s=>s.value>.02)&&goal===3
    const visible=L.top-scrollY<H+80&&L.bottom-scrollY>-80
-   if(hidden||grow.value>0||opacity<.003||reduced&&!(up&&visible)||up&&!visible){ring.hideFlow();return}
+   if(hidden||grow.value>0||opacity<.003||rest&&(!rest.shown||P.y<-radius*4||P.y>H+radius*4)||reduced&&!rest&&!(up&&visible)||up&&!visible){ring.hideFlow();return}
    const N=columns,s=up?L.s:mix(seat?.scale||L.s,L.s,smooth(1.6,2.6,way))
    // Doc coordinates while it stands, so that it scrolls with the text.
    const ox=up?L.ox:P.x,oy=up?L.oy:P.y+scrollY
@@ -442,10 +455,13 @@ export function makeStack({pool,ring,reduced}){
     }
    }
    strips.push([P.x,P.y,radius,-1])
+   const since=reduced?1:min(.16,t-lastDraw);lastDraw=t
    // Stretch along the motion, squash on landing, the same volume throughout.
    const e=max(-.3,min(.85,stretch.value)),long=1+e,thin=1/sqrt(long),ca=cos(angle),sa=-sin(angle)
    const squash=max(-.3,min(.34,press.value*.6)),breathe=reduced?0:.018*sin(t*3.1)
    const flat=1-squash+breathe,wide=1/sqrt(flat)
+   taper+=((rest&&rest.taper!==null?rest.taper:clamp(e*2)*(1-settledDrop))-taper)*(rest?decay(20,since):1)
+   close+=((rest?.near?1:0)-close)*decay(9,since)
    const m=[long*ca*ca+thin*sa*sa,(long-thin)*ca*sa,long*sa*sa+thin*ca*ca]
    const a=m[0]*wide,b=m[1]*sqrt(wide*flat),d=m[2]*flat,z=thin*wide,det=a*d-b*b
    const pull=new Float32Array([a,b,0,b,d,0,0,0,z]),unpull=new Float32Array([d/det,-b/det,0,-b/det,a/det,0,0,0,1/z])
@@ -454,21 +470,27 @@ export function makeStack({pool,ring,reduced}){
     const left=max(0,Math.floor(min(L.left,L.loose[0].x-60))),width=Math.ceil(min(W-left,L.width+(L.left-left)*2))
     const from=L.top-40,full=L.bottom-from+10,height=Math.ceil(min(full,H+160))
     box={page:true,left,top:Math.round(max(from,min(from+full-height,scrollY-80))),width,height}
+   }else if(rest?.page){
+    // On a leaf and in flight it belongs to the page, which may scroll between frames.
+    const side=Math.ceil(max(L.R,L.laneR,46)*6.4)
+    // The box stays inside the page, or phones would widen their layout for it.
+    const inside=(v,end)=>Math.round(max(0,min(v,end-side)))
+    box={page:true,left:inside(P.x-side/2,document.documentElement.clientWidth),top:inside(P.y+scrollY-side/2,rest.floor),width:side,height:side}
    }else{
-    const side=Math.ceil(max(L.R,L.laneR,40)*6.4)
+    const side=Math.ceil(max(L.R,L.laneR,46)*6.4)
     box={page:false,left:Math.round(P.x-side/2),top:Math.round(P.y-side/2),width:side,height:side}
    }
    const top=box.page?box.top:box.top+scrollY
    if(up)ring.water.table(data,N,(streams+2)*2)
    const lowest=scrollY+H>L.toolsTop-20
    ring.flow({
-    ...box,time:t,front,opacity,scale:s,x:ox-box.left,y:box.height-(oy-top),
+    ...box,economy,leaf:rest?.near&&leaves.length?{sheets:leaves,x:P.x,y:P.y,size:radius*6}:null,rest:rest?.sinking?rest.water:undefined,time:t,front,opacity,scale:s,x:ox-box.left,y:box.height-(oy-top),
     W,H,ribbons,camera,density:tier.density,quality,still:reduced,
-    uniforms:{streams:up?streams:0,drop:[dx,dy,R,settledDrop],pull,unpull,trail:[ca,sa,clamp(e*2)*(1-settledDrop)],
+    uniforms:{streams:up?streams:0,drop:[dx,dy,R,settledDrop],pull,unpull,trail:[ca,sa,taper],neck:rest?rest.neck:0,close,
      body:seat?.body||new Float32Array([1,0,0,0,1,0,0,0,1]),ladder:[L.low,L.step,tall?.10:.17,.16*settledDrop],
-     drift,anchor,lift:dy-(seat?.level||0),fine:mix(.12,1,settledDrop),shift:tinted*(.29+.04*sin(t*.21)-.12*(seat?.level||0)-t*.085+turns-anchor/(2*PI)*(1-settledDrop)),fade:.17/L.reach,vivid:tinted*(1-pale),pale,eye:seat?[seat.eye[0]*(1-smooth(0,1,way)),seat.eye[1]*(1-smooth(0,1,way))]:[0,0],
+     drift,anchor,lift:dy-(seat?.level||0),fine:mix(.12,1,settledDrop),shift:tinted*(.29+.04*sin(t*.21)-.12*(seat?.level||0)-t*.085+turns-anchor/(2*PI)*(1-settledDrop)),fade:.17/L.reach,vivid:tinted*(1-pale)*(1-close),pale,eye:seat?[seat.eye[0]*(1-smooth(0,1,way)),seat.eye[1]*(1-smooth(0,1,way))]:[0,0],
      burst:reduced?9:burst,pullDown:GRAVITY*H/s*.8},
-    detail:{mesh:[N,tier.around,streams+2],rows:up?(lowest?streams+2:streams+1):1,bubbles:up?tier.bubbles:110,spray:up?tier.spray:0}
+    detail:{mesh:[N,tier.around,streams+2],rows:up?(lowest?streams+2:streams+1):1,bubbles:up?tier.bubbles:Math.round(110-65*close),spray:up?tier.spray:0}
    })
   }
  }

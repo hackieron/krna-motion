@@ -1,5 +1,5 @@
-import {makeWater} from './water.js?v=2'
-import {flow} from './flow.js?v=1'
+import {makeWater} from './water.js?v=3'
+import {flow} from './flow.js?v=2'
 import {every} from './motion.js?v=1'
 // The water ring around the device. One render makes two layers: the far side
 // sits under the page content, the near side between the device and the text.
@@ -47,6 +47,21 @@ export function heroWater(back,stage){
  forest.src='woodland.webp'
  stage.append(front)
  const copy=front.getContext('2d')
+ // The leaf under the travelling drop, for it to refract.
+ const pane=document.createElement('canvas'),sketch=pane.getContext('2d')
+ function under({sheets,x,y,size},W,H,economy){
+  const n=economy||W<760?192:320,k=n/size,left=x-size/2,top=y-size/2
+  if(pane.width!==n)pane.width=pane.height=n
+  sketch.setTransform(1,0,0,1,0,0)
+  sketch.clearRect(0,0,n,n)
+  sketch.drawImage(plate,left/W*plate.width,top/H*plate.height,size/W*plate.width,size/H*plate.height,0,0,n,n)
+  for(const {canvas,rect,mirrored} of sheets){
+   sketch.setTransform(mirrored?-k:k,0,0,k,((mirrored?rect.left+rect.width:rect.left)-left)*k,(rect.top-top)*k)
+   sketch.drawImage(canvas,0,0,rect.width,rect.height)
+  }
+  water.picture('device',pane);device=-1
+  return [left,top,size,size]
+ }
  let surroundings=false,device=-1,shown=0,swap=0
  const due=every(.06)
  // Without WebGL 2 the water is two pictures of itself.
@@ -95,10 +110,11 @@ export function heroWater(back,stage){
   flow(s){
    if(!ready(s,!flowing)){this.hideFlow();return}
    const {left,top,width,height,W,H}=s
+   const frame=s.leaf?under(s.leaf,W,H,s.economy):null
    const paint=water.prepare({
     width,height,time:s.time,turn:upright,x:s.x,y:s.y,scale:s.scale,
     density:min(max(1.25,devicePixelRatio),s.density,2100/width)*s.quality,
-    screen:[W,H],corner:s.page?[left-scrollX,top-scrollY]:[left,top],frame:[0,0,1,1],device:0,uniforms:s.uniforms
+    screen:[W,H],corner:s.page?[left-scrollX,top-scrollY]:[left,top],frame:frame||[0,0,1,1],device:frame?1:0,pane:[-1,1],rest:s.rest,uniforms:s.uniforms
    },s.detail,'flow')
    paint()
    css(back,'position',s.page?'absolute':'fixed')
