@@ -415,11 +415,17 @@ function start(){
    x=Math.min(W-size*.4,Math.max(size*.4,x))
    y=Math.min(H-size*.4,Math.max(size*.4,y))
   }
-  const angle=phase
+  // Open the existing loop at the top, then lower both ends into the pool.
+  const dive=window.projectDive
+  const sink=ease(((dive?.progress||0)-.04)/.68)
+  const angle=mix(phase,PI*.5+tau*Math.round((phase-PI*.5)/tau),sink)
   const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
-  const span=side*1.46*view.zoom
-  const centerX=ox+span*radial*cos(angle)
-  const centerY=oy+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
+  const span=mix(side*1.46*view.zoom,(dive?.width||side)*1.08,sink)
+  view.tilt=mix(view.tilt,.13,sink)
+  view.bank*=1-sink
+  const loop=orbit*(1-.68*sink)
+  const centerX=mix(ox,dive?.center||ox,sink)+span*radial*cos(angle)
+  const centerY=mix(oy,dive?.line||oy,sink)+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
   // Keep the anchor on the arc's midpoint; shift the entire path as
   // the arc rolls back into the travelling drop.
   x=mix(x,centerX,orbit)
@@ -438,7 +444,7 @@ function start(){
   const motion=Math.atan2(velocityY,velocityX)
   if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
   const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
-  pointer.update({x,y,size,t,orbit,phase,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
+  pointer.update({x,y,size,t,orbit:loop,phase:angle,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
 
   canvas.style.setProperty('--weight',track)
   canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
@@ -460,10 +466,10 @@ function start(){
   }else{
    canvas.classList.remove('lens')
   }
-  const opacity=(1-.12*nearText)*(1-handoff)
+  const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
   canvas.style.opacity=leaf.active?0:opacity
-  if(!asLens)render({
-   x,y,time:t,orbit,phase,fall:bend*(1-.8*fall),split:open,parts,motion,quality,wrap,axes,view,
+  if(!asLens&&opacity>.001)render({
+   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality,wrap,axes,view,
    scale:mix(Math.min(W,850),span,orbit),
    radius:size*.42*(1-ease(open/.55))
   })

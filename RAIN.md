@@ -43,3 +43,11 @@ buttons.js uses one WebGL 2 context to render the visible control meshes
 into an atlas. Controls retain their native click targets and accessible
 labels. pointer.js hit tests the projected stream, project arc and stack
 beads. Reduced motion disables the cursor, camera and surface oscillations.
+
+surface.js supplies the expanded project state inside the portfolio root.
+The timeline passes the current screenshot stage bounds to rain.js through
+window.projectDive so the project orbit can unwind into the reflection.
+reflection.js samples the selected screenshot directly on a rippling plane.
+The 2D path uses scanlines when WebGL 2 is unavailable. Arrow keys, swipe
+and navigation buttons share one screenshot index. Back restores the
+original scroll position and focus, and Escape dismisses zoom first.
