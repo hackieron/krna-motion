@@ -116,6 +116,7 @@ uniform vec2 box,screen,corner;
 uniform vec3 view;
 uniform vec4 frame; // the device on the page: left, top, width, height
 uniform float layer,density,opacity,deviceOn;
+uniform vec2 pane; // how blurred that picture is, and how solid
 uniform float rest; // page height below which the water stays clear of text
 uniform vec2 lane; // and the page columns it keeps between
 vec3 hue(float x){
@@ -128,8 +129,8 @@ vec3 behind(vec2 at,float blur){
  vec3 c=textureLod(plate,clamp(at/screen,.002,.998),blur).rgb;
  vec2 d=(at-frame.xy)/frame.zw;
  if(deviceOn>0.&&d==clamp(d,0.,1.)){
-  vec4 a=textureLod(device,d,blur+3.);
-  c=mix(c,a.rgb,a.a*deviceOn*.6);
+  vec4 a=textureLod(device,d,blur+pane.x);
+  c=mix(c,a.rgb,a.a*deviceOn*pane.y);
  }
  return c*c;
 }
@@ -181,22 +182,23 @@ void main(){
  vec3 n2=-vec3(m,-sqrt(max(0.,1.-dot(m,m))));
  vec3 r2=refract(r1,n2,1.333);if(dot(r2,r2)<.01)r2=reflect(r1,n2);
  vec2 at=corner+vec2(here.x,box.y-here.y);
- vec2 off=((q.xy-p.xy)*view.z+r2.xy*view.z*.42)*vec2(1,-1);
+ vec2 off=((q.xy-p.xy)*view.z+r2.xy*view.z*.42)*vec2(1,-1);${look.near||''}
  vec3 tr=vec3(behind(at+off*.97,1.).r,behind(at+off,1.).g,behind(at+off*1.03,1.).b);
- tr=tr*1.55+sky(r2)*.22;
+ float body=${look.body||'1.'};
+ tr=tr*mix(1.95,1.55,body)+sky(r2)*.22*body;
  float an=${look.an};
  vec3 T=hue(an+.10*sin(an*12.57+t*.4)+t*.085+(p.y-${look.lift})*.12),T2=hue(an+t*.085+.22+(q.y-${look.lift})*.12);
  ${look.tint||''}
- tr*=mix(vec3(1),exp(-th*(1.05-T)*11.),.95);
+ tr*=mix(vec3(1),exp(-th*(1.05-T)*11.),.95${look.thin||''});
  float facing=max(-dot(N,I),0.),fresnel=.02+.98*pow(1.-facing,5.);
  float glow=pow(max(dot(-n2,normalize(vec3(.35,-.8,.3))),0.),4.);
- vec3 c=tr+T*(1.-exp(-th*5.))*.34+T2*glow*.55;
+ vec3 c=tr+(T*(1.-exp(-th*5.))*.34+T2*glow*.55)*body;
  float foam=smoothstep(.25,.9,k.z)*.24+clamp(length(fwidth(N))*density*.10,0.,1.)*.20+smoothstep(.05,0.,th)*.10;
  c+=mix(vec3(.80,.95,1.),T,.35)*foam;
  vec3 r=reflect(I,N);
  c=mix(c,sky(r)*mix(vec3(1),T,.25),fresnel);
  c+=2.4*pow(max(dot(r,normalize(vec3(-.45,.72,.55))),0.),260.);
- c+=mix(T,T2,.5)*.85*pow(1.-facing,2.4);
+ c+=mix(T,T2,.5)*.85*pow(1.-facing,2.4)*body;
  ${look.finish}
  float a=share(mix(.80,.97,smoothstep(.01,.10,th))*opacity*clear(at)${look.fade||''},p.z);
  if(a<.004)discard;
@@ -387,7 +389,7 @@ export function makeWater(canvas,{spine=ringSpine,antialias=true,extra={}}={}){
    const density=state.density,w=Math.round(width*density),h=Math.round(height*density)
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    const values={...state.uniforms,...units,t:state.time,box:[width,height],density,view:[state.x,state.y,state.scale],turn:state.turn,
-    screen:state.screen,corner:state.corner,frame:state.frame,deviceOn:state.device,opacity:1,rest:state.rest??1e5,lane:state.lane??[-1e4,1e5],flood:state.flood??1}
+    screen:state.screen,corner:state.corner,frame:state.frame,deviceOn:state.device,pane:state.pane??[3,.6],opacity:1,rest:state.rest??1e5,lane:state.lane??[-1e4,1e5],flood:state.flood??1}
    const mesh=build(body,detail.mesh),rows=Math.min(mesh.rows,detail.rows||1),count=mesh.count*rows
    gl.bindVertexArray(none)
    use(P.shape,values)
@@ -429,7 +431,7 @@ export function makeWater(canvas,{spine=ringSpine,antialias=true,extra={}}={}){
    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    return front=>{
     values.layer=front===undefined?-1:front?1:0
-    if(!front)values.deviceOn=0
+    if(front===false)values.deviceOn=0
     gl.disable(gl.BLEND);gl.depthMask(true)
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
     use(P.surface,values)

@@ -1,7 +1,7 @@
 import {makeSlosh} from './slosh.js?v=1'
 import {decay,pace} from './motion.js?v=1'
 import {controls} from './buttons.js?v=3'
-import {ringAt} from './hero.js?v=2'
+import {ringAt} from './hero.js?v=3'
 // Hit test the simulated surface rather than the rectangular canvas.
 function surface(s,x,y){
  const {leaf,strips,ring}=s

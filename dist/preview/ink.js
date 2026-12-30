@@ -70,11 +70,12 @@ export function contactWave(footer,reduced){
       grid.fill()
     }
   }
-  return (time,impact,spread)=>{
+  return (time,impact,spread)=>{ // impact: share of the height where the drop fell
     if(previousSpread!==spread){
       footer.style.setProperty('--bloom',spread)
       scene.style.maskImage=spread===1?'none':
-        `radial-gradient(circle at 50% ${impact*100}%,black ${spread*100}%,transparent ${spread*125}%)`
+        // It opens from the ripples, flat like them at first.
+        `radial-gradient(ellipse ${spread*145}% ${spread**1.5*215}% at 50% ${impact*100}%,black 48%,transparent 100%)`
       previousSpread=spread
     }
     if(!spread||document.hidden)return
