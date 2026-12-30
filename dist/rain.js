@@ -1,4 +1,4 @@
-import {inkFlow} from './ink.js'
+import {inkFlow} from './ink.js?v=2'
 import {ribbons} from './ribbons.js'
 import {wetButtons} from './buttons.js'
 import {camera,frameForest,projectView} from './camera.js?v=3'
