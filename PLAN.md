@@ -71,7 +71,7 @@ predate the ribbon and colour decisions.
   snaps free, leaf springs back. Less idle sway, occasional gusts. Constant
   gravity into the pond, matching splash gravity, soft ripples rather than
   spikes, then the ripples reveal contact.
-- [ ] **5. Intro and projects.** Rain drop bursts and its splash curls into the
+- [x] **5. Intro and projects.** Rain drop bursts and its splash curls into the
   ring. Calmer camera (about 60% less), no 360 degree device spin between
   projects, device tint and shadow that match the scene.
 - [ ] **6. Polish.** Phone pass, lite, reduced motion and fallback pass, asset
@@ -274,3 +274,49 @@ next step needs, what is untested.
   seen once after a resize. That is step 3 code and was left alone.
 - Untested: any real GPU or phone, Safari, Firefox, and whether the fixed gravity
   and the weight of the leaf feel right to the owner.
+
+### Step 5, Intro and projects
+
+- `dist/intro.js` (new): rain, a drop that gathers at the top edge, a fall with
+  GRAVITY, the burst. It only says where the drop is and how far the splash has
+  come. `stack.js` moves it (`led`, `script`), `flow.js` draws the drop and the
+  ring draws the splash, so nothing cross-fades. The burst cuts a growing hole in
+  `#opening`. About 4 s in all (7.4 before). `LONGEST` ends it if nothing is ready.
+- Scroll, key, tap or the button skips it: the rain fades in 0.38 s and the drop
+  opens into the ring with the normal spring from wherever it is.
+- New ring uniforms in `water.js`: `curl` (height of the arms of a splash), `rough`
+  (folds before the ring has grown), `burst` and `pullDown` (the crown of drops),
+  `room` (0 to 1, the front makes way for a screen) and `gate` (depth from which
+  the water passes in front). `curl` and `room` are repeated in `ringAt`.
+- Projects: the ring's front is lower and 42% thinner and its sides pass behind the
+  device. The page columns it keeps to (`lane`) now travel with the device, which
+  removes the cut edges seen while it changed sides.
+- `dist/stand.js` (new) turns the device: 49 degrees aside and out, the next one in
+  from the other side, 0.77 s, on the clock. `rain.js` reads `stand.index` and
+  `stand.light` so the water refracts the device that is really there.
+- Compiled edits, all exact. In `index-water.js`: the import of `stand.js`, the frame
+  gate, the hand-over, the scroll transform (no 360) and the `?v=` of
+  `studio-rain.js`. In `studio-rain.js`: three colour lines of the device shader.
+- `index-water.js` is now imported with `?v=2`, by `index.html` and `studio-rain.js`.
+  Both must always name the same version, or the whole app loads twice.
+  `LightFlow-rain.js` still imports it without one, but nothing loads that file.
+- The device gate now follows `pace`: 30 fps at 60 Hz as before, 37.5 at 75 Hz
+  instead of 25, and every water frame while a device turns on a large screen.
+- `camera.js`: the camera moves in the opening, between projects and on the way out
+  of them are cut by about 60 to 70%. Later sections keep theirs.
+- Tool drops missing from 460 to 820 px: real, on a fresh load too. The canvas was as
+  wide as the stage (460 px at most) while the tools use the page. Fixed in `box`.
+- One WebGL context fewer: `liquid.js` is no longer loaded, and `#water-body` is a
+  plain 2D picture for browsers without WebGL 2.
+- For step 6, no longer used by the site: `liquid.js`, `rain.webp` (1.4 MB) and
+  `LightFlow-rain.js`. Nothing was deleted. `RAIN.md` still describes the old opening.
+- `tools/frames.js` has `--intro`, `--skip` and `--site`.
+- Relative cost of a whole frame on the software renderer, new against old: phone hero
+  1.00, phone project 0.95, desktop hero 1.01, desktop project 0.94, which is within
+  noise. With the hero at 1, the opening while the drop hangs and falls is 0.42 on
+  phone and 0.29 on desktop. The burst was not measured: it is the ring plus the rain.
+- Closing a project also no longer jumps to the section named by a `#hash` in the
+  address when it was opened from the hero or a project (step 3 did this for the stack).
+- Open: the small floating screens still cover a corner of the devices, as before.
+- Untested: any real GPU, phone or high refresh display, Safari, Firefox, and how
+  the first use of the flow shader behaves while the drop gathers.

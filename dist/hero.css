@@ -37,3 +37,13 @@ body:has(dialog[open],.viewer) :is(#far-water,#near-water){display:none}
 /* The button lies in the plane of its wrapper, which must not catch the taps. */
 #root .theater .gyro{pointer-events:none}
 #root .theater .focus-project{pointer-events:auto;transform:translateZ(1px)}
+
+/* The device in the projects: lit by the water, over a shadow as dark as the
+   forest floor. stand.js turns and fades it, so nothing else may spin it. */
+#root .theater .live-device{filter:drop-shadow(0 24px 20px #010d0cb8)}
+:root.economy #root .theater .live-device{filter:none}
+#root .theater .live-device img{filter:brightness(.92) saturate(.95)}
+/* Back to a picture, for instance after a lost context in the middle of a turn. */
+#root .theater .live-device:has(img){opacity:1!important}
+@keyframes arrive{0%{scale:.96;opacity:.35}}
+#root .theater:not([data-chapter="0"]) .gyro{transform:rotateX(calc(var(--pitch)*.4)) rotateY(calc(var(--yaw)*.4))}
