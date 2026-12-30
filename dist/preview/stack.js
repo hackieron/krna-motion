@@ -1,5 +1,5 @@
 import {GRAVITY,decay,spring,springs} from './motion.js?v=1'
-import {ringAt} from './hero.js?v=3'
+import {ringAt} from './hero.js?v=4'
 // The journey from the ring to Experience: the ring gathers into a drop, the
 // drop passes About, lands and throws up the streams of "What flows into the
 // work", and everything runs back into one drop.
@@ -74,11 +74,12 @@ export function choosing(pool,changed=()=>{}){
 function explore(id){
  const button=document.querySelector('.story.s'+id+' button')||
   [...document.querySelectorAll('#root button')].filter(b=>/^Explore \S/.test(b.getAttribute('aria-label')||''))[id]
- if(!button)return
- // Coming back must not jump to the section an earlier menu link named.
- if(location.hash)history.replaceState(history.state,'',location.pathname+location.search)
- button.click()
+ button?.click()
 }
+// Coming back must not jump to the section an earlier menu link named.
+document.addEventListener('click',e=>{
+ if(location.hash&&e.target.closest('.focus-project,.story button,button[aria-label^="Explore "]'))history.replaceState(history.state,'',location.pathname+location.search)
+},true)
 
 // A height between 0 and 1 that gravity pulls down. Going up is a throw with
 // just enough speed to arrive, going down is a fall.
@@ -208,7 +209,7 @@ export function makeStack({pool,ring,reduced}){
  const swell=[],lit=work.map(()=>spring(springs.settle)),loose=extras.map(()=>spring({rate:18,damping:.4}))
  const rises=[thrown(),thrown(),thrown()],dry=thrown() // dry: how much of the phone stream has drained from its top
  const grow=spring({rate:8,damping:1},1),pace=spring({rate:8,damping:1})
- let goal=0,way=0,calling=false,started=false,ringOn=true,burst=9,drift=0,quiet=0
+ let goal=0,way=0,opened=false,calling=false,started=false,ringOn=true,burst=9,drift=0,quiet=0
  let turns=0,P=null,radius=0,vx=0,vy=0,angle=PI/2,anchor=PI*.8,cut=PI*1.8,seat=null,strips=[],settledDrop=0
  let rest=null,taper=0,close=0,lastDraw=0 // rest: what descent.js says about the drop
  const show=(el,on)=>{if(el.on!==on){el.on=on;el.classList.toggle('on',on)}}
@@ -229,10 +230,19 @@ export function makeStack({pool,ring,reduced}){
   onchange(f){redraw=f},
   get lane(){return L?.exit||0},get laneR(){return L?.laneR||20},
   // First half of a frame: decide the goal, move the drop, say how the ring looks.
-  move({t,dt,W,H,release,script,home,view,exit}){
+  move({t,dt,W,H,release,intro,home,view,exit}){
    if(!L||L.W!==W)measure()
    if(!L)return
    const y=scrollY,g=GRAVITY,tall=L.tall
+   // The opening bursts at the front of the ring, a little to the left.
+   let script=null
+   if(intro&&home){
+    if(!opened){opened=true;anchor=PI*.6;cut=PI*1.6}
+    const [a,b,,w]=ringAt(anchor,{...view,time:t,grown:0,anchor,cut,ball:.1,span:[1,1]})
+    script=intro.step({x:home.x+a,y:home.y+b},.155*view.scale/w,H,t)
+   }
+   // Who leads the drop, if not this journey.
+   const led=script||(exit.own?exit:null)
    const rowAt=(depth)=>{ // the phone stream at a depth from 0 (top) to 1
     const tube=L.tubes[0],f=clamp(1-depth)*(columns-1),i=min(columns-2,f|0)
     return {x:L.ox+L.s*mix(tube.x[i],tube.x[i+1],f-i),y:L.oy-L.s*mix(tube.y[i],tube.y[i+1],f-i)}
@@ -264,7 +274,7 @@ export function makeStack({pool,ring,reduced}){
     }
    }
    if(goal===0&&way<.7)ringOn=true
-   if(script!==null){grow.value=script;grow.velocity=0}
+   if(script){grow.value=script.grown;grow.velocity=0}
    else{
     const before=grow.value
     grow.step(ringOn?1:0,dt)
@@ -346,25 +356,25 @@ export function makeStack({pool,ring,reduced}){
    const near=decay(way>3.6?exit.follow:rigid?400:20,dt)
    const px=P.x,py=P.y
    P.x=mix(P.x,want.x,near);P.y=mix(P.y,want.y,near)
-   if(exit.own){P.x=exit.x;P.y=exit.y}
+   if(led){P.x=led.x;P.y=led.y}
    if(home&&way===0&&grow.value===1)P={x:N0.x,y:N0.y}
    const keep=decay(13,dt),still=rigid&&!tall?0:1
    const ux=still*(P.x-px)/max(dt,.001),uy=still*(P.y-py-(rigid?-(y-quiet):0))/max(dt,.001)
    quiet=y
    vx=mix(vx,ux,keep);vy=mix(vy,uy,keep)
-   if(exit.own){vx=exit.vx;vy=exit.vy}
+   if(led){vx=led.vx;vy=led.vy}
    const speed=hypot(vx,vy)
-   const course=exit.own?exit.angle:atan2(vy,vx)
-   if(exit.own||speed>H*.12)angle+=decay(exit.own?24:16,dt)*atan2(sin(course-angle),cos(course-angle))
+   const course=led?led.angle:atan2(vy,vx)
+   if(led||speed>H*.12)angle+=decay(led?24:16,dt)*atan2(sin(course-angle),cos(course-angle))
    // Small drops wobble fast, large ones slowly.
    const size=way<=1?mix(tall?26:R1,R1,way):way<=2?mix(R1,L.laneR,smooth(1.65,2,way)):way<=3?mix(L.laneR,L.R,way-2):mix(L.R,exit.r,smooth(3,3.8,way))
-   radius=exit.own?exit.r:mix(radius||size,size,reduced?1:decay(14,dt))
-   rest=exit.own?exit:null
+   radius=led?led.r:mix(radius||size,size,reduced?1:decay(14,dt))
+   rest=led
    if(rest){press.velocity+=rest.hit;if(reduced)angle=rest.angle}
    if(!dt||reduced){stretch.value=0;press.value=0;bob.value=0}
    else{
     const quick=min(1.7,(66/radius)**.6)
-    stretch.step(exit.own&&exit.stretch!==null?exit.stretch:min(.75,speed/(H*2.3)),dt*quick);press.step(0,dt*quick);bob.step(0,dt)
+    stretch.step(led&&led.stretch!==null?led.stretch:min(.75,speed/(H*2.3)),dt*quick);press.step(0,dt*quick);bob.step(0,dt)
    }
    settledDrop=mix(settledDrop,rigid?1:0,reduced?1:decay(rigid?9:14,dt))
    // Technologies and loose drops.
@@ -396,7 +406,7 @@ export function makeStack({pool,ring,reduced}){
    if(pick.chosen>=0&&goal!==3)pick.choose(-1)
    lit.forEach((s,i)=>s.step(pick.chosen<0?0:pick.chosen===i?1:-1,reduced?9:dt))
    drift=grow.value>0?t*.33:drift+dt*mix(.33,-.95,settledDrop)
-   return {grown:grow.value,anchor,cut,bead:P,radius}
+   return {grown:grow.value,anchor,cut,bead:P,radius,curl:script?.curl||0,burst:script?script.burst:9,falling:script&&!script.grown?script:null}
   },
   // Second half: draw. The ring has already drawn itself if any of it is left.
   draw({t,W,H,hidden,economy,quality,opacity,ribbons,camera,seated,front,leaves}){
@@ -404,7 +414,7 @@ export function makeStack({pool,ring,reduced}){
    if(seated)seat=seated
    // Reach the colours of the stack the short way round.
    // On its way to the leaf the water turns as clear as the leaf's own drops.
-   const pale=.85*smooth(3.25,3.9,way)
+   const pale=rest?.pale??.85*smooth(3.25,3.9,way)
    const tinted=reduced?1:smooth(.1,1.2,way)
    if(tinted<.02)turns=Math.round(anchor/(2*PI)-(.29-t*.085))
    strips=[]
@@ -467,7 +477,8 @@ export function makeStack({pool,ring,reduced}){
    const pull=new Float32Array([a,b,0,b,d,0,0,0,z]),unpull=new Float32Array([d/det,-b/det,0,-b/det,a/det,0,0,0,1/z])
    let box
    if(up){
-    const left=max(0,Math.floor(min(L.left,L.loose[0].x-60))),width=Math.ceil(min(W-left,L.width+(L.left-left)*2))
+    // The tools can reach further than the stage, which is narrow from 460 to 820 px.
+    const left=max(0,Math.floor(min(L.left,...L.loose.map(q=>q.x-60)))),width=Math.ceil(min(W-left,max(L.width+(L.left-left)*2,...L.loose.map(q=>q.x+60-left))))
     const from=L.top-40,full=L.bottom-from+10,height=Math.ceil(min(full,H+160))
     box={page:true,left,top:Math.round(max(from,min(from+full-height,scrollY-80))),width,height}
    }else if(rest?.page){

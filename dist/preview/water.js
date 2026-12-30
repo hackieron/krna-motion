@@ -32,6 +32,7 @@ float noise(vec3 p){
 export const ringSpine=`
 uniform vec2 span; // how far the water reaches from the anchor, each way
 uniform float anchor,cut,ball,grown; // cut: the angle where the ring breaks
+uniform float curl,room; // curl: height of a splash that still closes, room: how far the front makes way for a screen
 struct Spine{vec3 center,outward,up;float width,crest;};
 Spine spine(float a){
  // Two crescents with a steep head and a long thinning tail.
@@ -42,8 +43,10 @@ Spine spine(float a){
  // A free end pulls back with a small bulb on it.
  float tip=(1.-away)*reach-.13,bulb=.055*smoothstep(1.,.9,grown)*smoothstep(.05,.45,grown)*exp(-tip*tip*70.);
  W=(mix(ball,W,grown)+bulb)*mix(arc,1.,smoothstep(.9,1.,grown));
- float R=.72+grown*(.035*sin(2.*a+.5*t)+.030*sin(3.*a-.6*t+1.7)+.35*(W-.07));
- float y=grown*(.05*sin(2.*a+1.-.45*t)+.03*sin(3.*a+.8*t));
+ float front=room*smoothstep(-.15,.75,sin(a));
+ W*=1.-.42*front-min(.45,curl*1.1)*away;
+ float R=.72+grown*(.035*sin(2.*a+.5*t)+.030*sin(3.*a-.6*t+1.7)+.35*(W-.07))+.30*curl*away;
+ float y=grown*(.05*sin(2.*a+1.-.45*t)+.03*sin(3.*a+.8*t))-.13*front+curl*away*away*(1.+.35*sin(a*5.+t*3.));
  vec3 o=vec3(cos(a),0,sin(a));
  // Gathered, it is a round drop on a straight axis, as flow.js draws it.
  float round=smoothstep(.3,.0,grown);
@@ -75,13 +78,14 @@ vec2 relief(float u,vec2 c,float flow,float W,float side,float calm,float tear){
 }`
 const shape=spine=>common+spine+place+relief+`
 uniform ivec2 grid;
+uniform float rough;
 out vec3 point,normal;
 out vec4 trait;
 vec3 surface(float a,float b,out vec4 trait){
  Spine s=spine(a);
  float W=s.width,side=abs(cos(b));
  vec2 m=vec2(cos(b),sin(b)/mix(1.,1.55,grown)),c=m*W;
- vec2 fold=relief(a/TAU+c.x*.24,c,t*.05,W,side,mix(.12,1.,grown),grown);
+ vec2 fold=relief(a/TAU+c.x*.24,c,t*.05,W,side,mix(.12,1.,rough),rough);
  float r=W+fold.x;
  // Whatever reaches out lags behind, so folds sweep back along the flow.
  float d=a+(r-W)*1.9;
@@ -119,6 +123,7 @@ uniform float layer,density,opacity,deviceOn;
 uniform vec2 pane; // how blurred that picture is, and how solid
 uniform float rest; // page height below which the water stays clear of text
 uniform vec2 lane; // and the page columns it keeps between
+uniform float gate; // depth from which the water passes in front of the page
 vec3 hue(float x){
  x=fract(x)*5.;
  vec3 c[6]=vec3[6](vec3(.10,.95,.62),vec3(.08,.80,1.),vec3(.22,.42,1.),vec3(.66,.36,1.),vec3(1.,.68,.38),vec3(.10,.95,.62));
@@ -141,23 +146,23 @@ vec3 sky(vec3 r){
  return c+vec3(.86,1.,.97)*(key*1.7+rim*.55);
 }
 float clear(vec2 at){
- return (1.-smoothstep(rest-18.,rest,at.y))*smoothstep(lane.x,lane.x+26.,at.x)*(1.-smoothstep(lane.y-26.,lane.y,at.x));
+ return (1.-smoothstep(rest-18.,rest,at.y))*smoothstep(lane.x,lane.x+54.,at.x)*(1.-smoothstep(lane.y-54.,lane.y,at.x));
 }
 vec3 tone(vec3 c){return sqrt(c/(1.+.35*c));}
 // Share the coverage between the layers so that both together are exact.
 float share(float a,float z){
  if(layer<0.)return a;
- float w=smoothstep(-.07,.07,z)*a;
+ float w=smoothstep(gate-.07,gate+.07,z)*a;
  return layer>.5?w:(a-w)/max(1e-4,1.-w);
 }`
 // What differs between bodies: the view ray, the coordinates of the fine
 // ripples, and how a point lands on the screen.
 const ringLook={
- head:'uniform mat3 turn;uniform float grown;',
+ head:'uniform mat3 turn;uniform float rough;',
  eye:'vec3(p.xy,p.z-5.)',
  current:`vec2 e=k.y*vec2(cos(k.w),sin(k.w));
  vec3 g=vec3((k.x+e.x*1.5+t*.33)*13.,e*62.+vec2(t*.2,-t*.3)),along=turn[0]*cos(k.x)+turn[2]*sin(k.x),up=turn[1];
- float fine=mix(.12,1.,grown);`,
+ float fine=mix(.12,1.,rough);`,
  onto:'q.xy*view.z*5./(5.-q.z)',an:'k.x/TAU',lift:'0.',finish:''
 }
 const surface=look=>common+material+look.head+`
@@ -205,7 +210,7 @@ void main(){
  o=vec4(tone(c)*a,a);
 }`
 const points=spine=>common+spine+place+`
-uniform float density,bubble,flood;
+uniform float density,bubble,flood,burst,pullDown;
 out vec4 k;flat out vec4 seed;
 void main(){
  float id=float(gl_VertexID)+bubble*4096.;
@@ -236,6 +241,14 @@ void main(){
   k=vec4(a,r,p.z,0.);
  }
  r*=flood;
+ if(burst<1.5&&bubble<.5&&gl_VertexID%5>1){
+  // The crown thrown up where the drop bursts, most of it low and wide.
+  float g=float(gl_VertexID),b=TAU*hash(g+.17),far=hash(g+.29),v=.25+1.75*far*far,up=.35+2.0*pow(hash(g+.41),1.6);
+  seed.xy=vec2(hash(g+.53),hash(g+.61));
+  p=turn*(vec3(cos(anchor),0,sin(anchor))*.72+vec3(cos(b),0,sin(b))*(.05+v*burst))+vec3(0,up*burst-.5*pullDown*burst*burst,0);
+  r=(.0026+.0175*pow(seed.x,6.))*smoothstep(0.,.05,burst)*smoothstep(.55+.9*seed.y,.25+.5*seed.y,burst);
+  k=vec4(b*.35+anchor,r,p.z,0.);
+ }
  gl_Position=project(p);
  gl_PointSize=2.5*r*view.z*density/gl_Position.w+1.;
  k.y=gl_PointSize;
@@ -389,7 +402,7 @@ export function makeWater(canvas,{spine=ringSpine,antialias=true,extra={}}={}){
    const density=state.density,w=Math.round(width*density),h=Math.round(height*density)
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    const values={...state.uniforms,...units,t:state.time,box:[width,height],density,view:[state.x,state.y,state.scale],turn:state.turn,
-    screen:state.screen,corner:state.corner,frame:state.frame,deviceOn:state.device,pane:state.pane??[3,.6],opacity:1,rest:state.rest??1e5,lane:state.lane??[-1e4,1e5],flood:state.flood??1}
+    screen:state.screen,corner:state.corner,frame:state.frame,deviceOn:state.device,pane:state.pane??[3,.6],opacity:1,rest:state.rest??1e5,lane:state.lane??[-1e4,1e5],flood:state.flood??1,gate:state.gate??0}
    const mesh=build(body,detail.mesh),rows=Math.min(mesh.rows,detail.rows||1),count=mesh.count*rows
    gl.bindVertexArray(none)
    use(P.shape,values)

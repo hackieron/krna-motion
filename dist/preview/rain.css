@@ -12,22 +12,15 @@ body #root .color-2{--glow:213,147,63;--alt:255,221,162}
 body #root .crystal{background:linear-gradient(125deg,#e5ffff38,#11292d73 56%,#bcf6ff38);box-shadow:inset 0 1px 4px white,inset 0 -4px 14px #bdfaff66,0 5px 1px #83bfd055,0 24px 60px #011a1b88}
 body #root :is(.backdrop,.lower,#home.film){background:transparent}
 body #root{isolation:isolate}
-#nature,#opening,#showers{position:fixed;inset:0;pointer-events:none}
-#nature,#opening{background:center/cover url(weather0.webp)}
+#nature,#showers{position:fixed;inset:0;pointer-events:none}
+#nature{background:center/cover url(weather0.webp)}
 #nature{filter:blur(9px) brightness(.47);inset:-24px}
-#nature:after,#opening:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#001216c9,transparent),linear-gradient(transparent 55%,#00151ae0)}
-#opening{z-index:9990;pointer-events:auto;overflow:hidden;animation:focusIn 5s both}
-#opening:after{opacity:.35}
-#opening img,#opening canvas{position:absolute;z-index:2;pointer-events:none}
-#opening img{width:min(78vw,83vh);top:50%;left:50%;animation:approach 5s both}
+#nature:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#001216c9,transparent),linear-gradient(transparent 55%,#00151ae0)}
+/* The opening. intro.js cuts a growing hole in it where the drop bursts. */
+#opening{position:fixed;inset:0;z-index:9990;overflow:hidden;background:#101c1e}
+#opening .sky{position:absolute;inset:0;background:linear-gradient(#03151630,#03151630),linear-gradient(90deg,#001216a0,transparent),linear-gradient(transparent 55%,#00151ae0),center/cover url(weather0.webp)}
+#opening canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #opening button{position:absolute;right:5%;bottom:6%;z-index:4;background:#05181988;border:1px solid #fff6;border-radius:50px;color:white;padding:12px 22px;font:400 14px Soft}
-@keyframes focusIn{0%,76%{opacity:1}100%{opacity:0}}
-@keyframes approach{
-0%{transform:translate(-50%,-84%) scale(.008)}
-17%{transform:translate(-50%,-56%) scale(.065)}
-54%{transform:translate(-50%,-50%) scale(2.45)}
-73%{transform:translate(-50%,-50%) scale(.97)}
-100%{transform:translate(-21%,-60%) scale(.22)}}
 .current{position:absolute;inset:-23%;width:146%;height:146%;pointer-events:none}
 #root .signet{animation:none;filter:brightness(1.4);background:none}
 #root .lower{overflow:clip}
@@ -47,8 +40,6 @@ body #root h1{font-size:min(13vw,76px)}
 #root .lower .job{width:95%}
 #root footer h2{font-size:13vw}
 }
-#opening:after{backdrop-filter:blur(var(--blur,0px));opacity:1;background:#03151630}
-#opening canvas{width:100%;height:100%}
 #showers{width:100%;height:100%}
 #fall{z-index:1}
 #root .lower .job:focus-within{z-index:3!important}
@@ -61,9 +52,7 @@ body #root h1{font-size:min(13vw,76px)}
 #root .lower .job.expanded{transform:translateZ(1px)!important;z-index:3!important}
 #root .lower .job{transition:background .35s,transform .15s}
 #root #experience{padding-bottom:30vh}
-#opening:after{z-index:1}
-#opening img{filter:drop-shadow(0 0 7px #daffff66)}
-#opening img,#bridge,#impact,#root .signet{filter:saturate(.22) brightness(1.16)}
+#bridge,#impact,#root .signet{filter:saturate(.22) brightness(1.16)}
 #root .crystal,#root .current,#root #fall{filter:saturate(.18)}
 #root .crystal:after{background:radial-gradient(ellipse at bottom left,rgba(var(--glow),.2),transparent 68%)}
 #root .lower .job:is(.expanded,:not(.expanded)){
@@ -81,15 +70,8 @@ body #root .lower:not(:has(#pool)) .skills{display:block}
 #root .current{opacity:var(--orbit,0)}
 #root #fall{opacity:var(--flow,0)}
 #root #experience h2{position:relative;z-index:2}
-#opening{animation-duration:6.6s;background-repeat:no-repeat;background-color:#162329}
-#opening img.peer{width:128px;height:128px;left:0;top:0;animation:none;transform-origin:center;will-change:transform}
-#opening:after{backdrop-filter:blur(var(--blur,0px))}
-#opening button{z-index:6}
 #water-body{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18)}
-#opening{animation-duration:5.62s;pointer-events:none}
-#opening button{pointer-events:auto}
 
-#water-body.lens{background-image:url(rain.webp?v=2);background-repeat:no-repeat;filter:saturate(.4) brightness(1.23)}
 body:has(dialog[open],.viewer) #water-body{visibility:hidden!important}
 footer #showers{position:absolute}
 #root footer{background:#071618 url(weather1.webp) center top/100% 100% no-repeat}
@@ -145,9 +127,8 @@ body:has(dialog[open],.viewer) #near-water{display:none}
 /* Avoid re-filtering the whole viewport on slow compositors. */
 :root.economy #nature {filter:none;background-color:#04101a;background-blend-mode:soft-light}
 :root.economy #nature:before {background-color:#081b19;background-blend-mode:soft-light}
-:root.economy :is(#water-body,#near-water,.leaf,#opening img) {filter:none!important}
-:root.economy #water-body.lens {background-image:url(still.webp?v=2)}
-:root.economy #opening:after,:root.economy #root :is(.crystal,.job,.channels a,.channels button) {
+:root.economy :is(#water-body,#near-water,.leaf) {filter:none!important}
+:root.economy #root :is(.crystal,.job,.channels a,.channels button) {
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important
 }
 :root.lite #root * {animation:none!important;scroll-behavior:auto}

@@ -1,6 +1,6 @@
-import {makeWater} from './water.js?v=3'
-import {flow} from './flow.js?v=2'
-import {every} from './motion.js?v=1'
+import {makeWater} from './water.js?v=4'
+import {flow} from './flow.js?v=3'
+import {GRAVITY,every} from './motion.js?v=1'
 // The water ring around the device. One render makes two layers: the far side
 // sits under the page content, the near side between the device and the text.
 const {sin,cos,PI,abs,max,min}=Math,tau=PI*2
@@ -15,9 +15,11 @@ export function ringAt(a,s){
  const from=turned(a-s.cut)-turned(s.anchor-s.cut),reach=max(.001,s.span[from<0?0:1]),away=abs(from)/reach
  const arc=Math.sqrt(max(0,1-away*away)),tip=(1-away)*reach-.13
  W=(mix(s.ball,W,g)+.055*(1-smooth(.9,1,g))*smooth(.05,.45,g)*Math.exp(-tip*tip*70))*mix(arc,1,smooth(.9,1,g))
- const R=.72+g*(.035*sin(2*a+.5*t)+.030*sin(3*a-.6*t+1.7)+.35*(W-.07))
+ const curl=s.curl||0,front=(s.room||0)*smooth(-.15,.75,sin(a))
+ W*=1-.42*front-min(.45,curl*1.1)*away
+ const R=.72+g*(.035*sin(2*a+.5*t)+.030*sin(3*a-.6*t+1.7)+.35*(W-.07))+.30*curl*away
  const round=1-smooth(0,.3,g),ca=cos(s.anchor),sa=sin(s.anchor),m=s.turn
- const x=mix(R*cos(a),(ca-sa*from)*.72,round),y=g*(.05*sin(2*a+1-.45*t)+.03*sin(3*a+.8*t)),z=mix(R*sin(a),(sa+ca*from)*.72,round)
+ const x=mix(R*cos(a),(ca-sa*from)*.72,round),y=g*(.05*sin(2*a+1-.45*t)+.03*sin(3*a+.8*t))-.13*front+curl*away*away*(1+.35*sin(a*5+t*3)),z=mix(R*sin(a),(sa+ca*from)*.72,round)
  const X=m[0]*x+m[3]*y+m[6]*z,Y=m[1]*x+m[4]*y+m[7]*z,Z=m[2]*x+m[5]*y+m[8]*z
  const w=(5-Z)/5
  return [X/w*s.scale,-Y/w*s.scale,W/w*s.scale,w,X,Y]
@@ -35,6 +37,12 @@ const tiers={
  desktop:{mesh:[576,64],bubbles:2200,spray:1500,density:1.5},
  phone:{mesh:[416,52],bubbles:800,spray:560,density:1.7},
  economy:{mesh:[384,48],bubbles:600,spray:420,density:1.5}
+}
+// What flow.js needs to draw the same drop as a ring that has gathered.
+function seat(s){
+ const [,,,w,X,Y]=ringAt(s.anchor,s),h=[cos(s.anchor),0,sin(s.anchor)],m=s.turn
+ const spin=([x,y,z])=>[m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z]
+ return {scale:s.scale/w,level:Y,eye:[X,Y],body:new Float32Array([...spin([-h[2],0,h[0]]),...spin(h),...spin([0,1,0])])}
 }
 export function heroWater(back,stage){
  const front=back.cloneNode()
@@ -97,8 +105,10 @@ export function heroWater(back,stage){
   if(due(s.time,s.still||first))compose(s.ribbons,s.W,s.H,s.camera)
   return true
  }
- let flowing=false
+ let flowing=false,perch=null
  return {
+  // The seat of the last ring, or of the one that is about to open.
+  get perch(){return perch},
   get water(){return lost||pictures?null:water},
   hideFlow(){
    if(!flowing)return
@@ -120,7 +130,7 @@ export function heroWater(back,stage){
    css(back,'position',s.page?'absolute':'fixed')
    css(back,'width',width+'px');css(back,'height',height+'px')
    css(back,'transform','translate3d('+left+'px,'+top+'px,0)')
-   css(back,'opacity',s.opacity+'');css(back,'zIndex',s.front?'1000':'')
+   css(back,'opacity',s.opacity+'');css(back,'zIndex',s.front?(s.front===true?1000:s.front)+'':'')
    css(back,'visibility','visible');flowing=true
   },
   // Settles once the pictures it refracts are there, for pages that draw once.
@@ -131,6 +141,7 @@ export function heroWater(back,stage){
   draw(s){
    const {W,H,time,grown,opacity}=s
    const on=opacity>.002&&grown>.001
+   if(s.perch)perch=seat({time,grown:0,turn:orient(s.tilt,s.lean,s.yaw),anchor:s.anchor,cut:s.cut,span:[1,1],ball:s.ball,scale:s.scale})
    if(!on){
     if(shown){front.style.visibility='hidden';if(!flowing)back.style.visibility='hidden';shown=0}
     pictures?.hide();scene=null
@@ -138,18 +149,13 @@ export function heroWater(back,stage){
    }
    const turn=orient(s.tilt,s.lean,s.yaw)
    const ends=[turned(s.anchor-s.cut),turned(s.cut-s.anchor)].map(e=>e*1.02*grown+s.ball/.72)
-   scene={time,grown,turn,anchor:s.anchor,cut:s.cut,span:ends,ball:s.ball,scale:s.scale,x:s.x,y:s.y}
+   scene={time,grown,turn,anchor:s.anchor,cut:s.cut,span:ends,ball:s.ball,scale:s.scale,x:s.x,y:s.y,curl:s.curl||0,room:s.room||0}
    if(s.pin){
     // Keep the bead under the travelling drop while the ring opens.
     const [ax,ay]=ringAt(s.anchor,scene)
     scene.x=mix(s.pin.x-ax,s.x,s.pin.hold);scene.y=mix(s.pin.y-ay,s.y,s.pin.hold)
    }
-   {
-    // What flow.js needs to draw the same drop once the ring has gathered.
-    const [,,,w,X,Y]=ringAt(s.anchor,scene),h=[cos(s.anchor),0,sin(s.anchor)],m=turn
-    const spin=([x,y,z])=>[m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z]
-    scene.seat={scale:s.scale/w,level:Y,eye:[X,Y],body:new Float32Array([...spin([-h[2],0,h[0]]),...spin(h),...spin([0,1,0])])}
-   }
+   scene.seat=perch=seat(scene)
    if(pictures){pictures.show(scene,opacity);return}
    if(!ready(s,!shown))return
    const tier=tiers[s.economy?'economy':min(W,H)<600?'phone':'desktop']
@@ -166,7 +172,7 @@ export function heroWater(back,stage){
     density:min(max(1.25,devicePixelRatio),tier.density,2100/width)*s.quality,
     screen:[W,H],corner:[left,top],frame:f?[f.left,f.top,f.width,f.height]:[0,0,1,1],
     device:f?smooth(0,.5,time-swap+(s.still?1:0))*s.solid:0,flood:smooth(.5,1,grown),
-    uniforms:{span:scene.span,anchor:s.anchor,cut:s.cut,ball:s.ball,grown}
+    gate:.26*(s.room||0),uniforms:{span:scene.span,anchor:s.anchor,cut:s.cut,ball:s.ball,grown,curl:scene.curl,room:scene.room,rough:max(grown,min(1,(s.curl||0)*3)),burst:s.burst??9,pullDown:GRAVITY*H/s.scale}
    },tier)
    flowing=false;css(back,'position','fixed');css(back,'zIndex','')
    if(!shown){back.style.visibility=front.style.visibility='visible';shown=1}
