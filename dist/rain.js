@@ -1,6 +1,6 @@
 import {ribbons} from './ribbons.js'
 import {wetButtons} from './buttons.js'
-import {camera,frameForest,projectView,crossings} from './camera.js?v=2'
+import {camera,frameForest,projectView} from './camera.js?v=3'
 import {pointerWater} from './pointer.js'
 import {makeLeaf} from './canopy.js?v=3'
 import {liquid} from './liquid.js?v=12'
@@ -196,7 +196,6 @@ function start(){
  const showers=surface($('footer'),'showers')
  const travel=$('.travel')
  const chapterView=projectView($('.theater'),reduced)
- const crossing=crossings(root,$('.theater'),reduced)
  let canvas=add(document.body,'canvas','water-body')
  canvas.setAttribute('aria-hidden','true')
  root.before(canvas)
@@ -296,13 +295,13 @@ function start(){
  },{rootMargin:'150% 0px'})
  nearby.observe(footer)
  const pondDepth=aspect=>mix(3.05,2.66,ease((aspect-.52)/.58))
- function ocean(t,end,waiting){
+ function ocean(t,end){
   if(end.top>innerHeight*.35)descent=null
   if(end.top>innerHeight||reduced)return -5
   if(descent!==null&&t-prevOcean>.065)descent+=t-prevOcean-.065
   prevOcean=t
   const age=descent===null?-5:t-descent-.82
-  if(simulate&&simulate(t,age)&&end.top<innerHeight*.17&&descent===null&&!waiting)descent=t
+  if(simulate&&simulate(t,age)&&end.top<innerHeight*.17&&descent===null)descent=t
   return age
  }
  let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
@@ -359,11 +358,7 @@ function start(){
   const approach=ease((H*1.58-g.top-lag)/(.66*H))
 
   const coast=W<=820?ease((H*.96-end.top)/(.7*H)):ease((H*.34-end.top)/(.165*H))
-  const leaf=canopy(t,H,lag,coast)
-  const shot=crossing(t,opening||window.projectDive||document.hidden||document.querySelector('.menu[aria-expanded=true]'),release,approach,leave,leaf.flight,coast)
-  const focus=shot.focus
-  const age=ocean(t,end,shot.active)
-  const ball=1-focus
+  const age=ocean(t,end)
   const handoff=sea.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
   // Same perspective projection as the sea vertex shader.
   const flight=Math.max(-.82,Math.min(0,age))
@@ -386,18 +381,12 @@ function start(){
   if(enter>0)y=cy
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
+  const leaf=canopy(t,H,lag,coast)
   const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
   chapterView(view,t,orbit,open,dt)
-  view.yaw+=shot.turn
-  view.pitch+=shot.rise
-  view.pan=sin(view.yaw)
-  view.macro=Math.max(view.macro,focus)
-  view.tint*=1-.8*focus
-  view.closeup=shot.drive
-  view.bank+=shot.bank
   canvas.style.setProperty('--saturation',.5+.55*view.tint)
   frameForest(nature,view)
-  currents(view,t,smoothScroll,(1-.96*shot.hide)*(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
+  currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
   if(!reduced && end.top<H){
    const pivot=.395+.942/depth
    for(const node of [sea,$('#pond-ripples')])if(node){
@@ -436,23 +425,16 @@ function start(){
   const sink=ease(((dive?.progress||0)-.04)/.68)
   const angle=mix(phase,PI*.5+tau*Math.round((phase-PI*.5)/tau),sink)
   const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
-  const span=mix(side*1.46*view.zoom,(dive?.width||side)*1.08,sink)*(1-focus*.67)
+  const span=mix(side*1.46*view.zoom,(dive?.width||side)*1.08,sink)
   view.tilt=mix(view.tilt,.13,sink)
   view.bank*=1-sink
-  const loop=orbit*(1-.68*sink)*ball
+  const loop=orbit*(1-.68*sink)
   const centerX=mix(ox,dive?.center||ox,sink)+span*radial*cos(angle)
   const centerY=mix(oy,dive?.line||oy,sink)+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
   // Keep the anchor on the arc's midpoint; shift the entire path as
   // the arc rolls back into the travelling drop.
   x=mix(x,centerX,orbit)
   y=mix(y,centerY,orbit)
-  // Follow the same anchor into the close-up. All the geometry collapses
-  // into one bead before it resolves into the next section.
-  const splitAmount=open*ball
-  const lensSize=Math.min(W,H)
-  x=mix(x,W*shot.x,focus)
-  y=mix(y,H*shot.y,focus)
-  size=mix(size,lensSize*(.2+shot.zoom),focus)
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
   const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*75))
@@ -463,10 +445,10 @@ function start(){
   velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
   lastX=x=nx;lastY=y=ny
   const speed=Math.hypot(velocityX,velocityY)
-  const bend=ball*(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
+  const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
   const motion=Math.atan2(velocityY,velocityX)
-  if(visible(pool)||open>0)split(t,splitAmount,x-g.left,y-g.top,g,parts)
-  const asLens=focus===0&&(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
+  if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
+  const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
   pointer.update({x,y,size,t,orbit:loop,phase:angle,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
 
   canvas.style.setProperty('--weight',track)
@@ -474,7 +456,7 @@ function start(){
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
   // During the split
   // the group labels sit in front of the refracting water.
-  const above=focus>.12||(!wrap&&open<.61&&orbit<.64)
+  const above=!wrap&&open<.61&&orbit<.64
   canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
   if(asLens){
    if(!canvas.classList.contains('lens')){
@@ -489,12 +471,12 @@ function start(){
   }else{
    canvas.classList.remove('lens')
   }
-  const opacity=(1-.12*nearText)*(1-handoff*(1-focus))*(1-ease(((dive?.progress||0)-.47)/.25))
-  canvas.style.opacity=leaf.active?opacity*shot.hide:opacity
+  const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
+  canvas.style.opacity=leaf.active?0:opacity
   if(!asLens&&opacity>.001)render({
-   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:splitAmount,parts,motion,quality,wrap,axes,view,
+   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality,wrap,axes,view,
    scale:mix(Math.min(W,850),span,loop),
-   radius:size*.42*(1-ease(splitAmount/.55))
+   radius:size*.42*(1-ease(open/.55))
   })
 
  }

@@ -58,7 +58,5 @@ the current image bounds and the water plane. Contact starts the wave
 packet and spray. Zoom removes the surface and reveals the entire image.
 
 Rain Bead uses an oblate Blender mesh with ten animated shape keys.
-The lens shader adds view-dependent lighting during close-ups. camera.js
-uses scroll thresholds with hysteresis and a timed return so stationary
-scroll positions never hold the page in the transition. Reduced motion
-bypasses the crossings. The pool waits for the camera before impact.
+The lens shader adds view-dependent lighting during the opening close-up.
+Section changes keep the content visible and interactive.
