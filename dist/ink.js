@@ -1,138 +1,88 @@
-// The pond supplies the impact point and clock. Cache soft brushes and move them along a traveling wave.
-export function inkFlow(footer, reduced) {
-  const canvas = document.createElement('canvas')
-  canvas.className = 'ink'
-  canvas.setAttribute('aria-hidden','true')
-  footer.prepend(canvas)
-  const ctx = canvas.getContext('2d')
-  const mirror = document.createElement('canvas')
-  const snapshot = mirror.getContext('2d')
-  const brushes = []
-  const trail = []
-  let width, height, lastSpread, lastFrame = -Infinity
+import {ribbons} from './ribbons.js?v=2'
 
-  function dab(c,x,y,r,hue,alpha) {
-    const g = c.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,`hsla(${hue},95%,58%,${alpha})`)
-    g.addColorStop(1,`hsla(${hue},95%,58%,0)`)
-    c.fillStyle = g
-    c.fillRect(x-r,y-r,2*r,2*r)
-  }
-
-  function resize() {
-    width = footer.clientWidth
-    height = footer.clientHeight
-    const scale = Math.min(1,720/Math.max(width,height))
-    canvas.width = Math.round(width*scale)
-    canvas.height = Math.round(height*scale)
-    mirror.width = canvas.width
-    mirror.height = canvas.height
-    lastFrame = -Infinity
-  }
-
-  function flow(time) {
-    const w=canvas.width, h=canvas.height, s=Math.min(w,h)
-    ctx.globalCompositeOperation='source-over'
-    ctx.fillStyle='#070d25'
-    ctx.fillRect(0,0,w,h)
-    ctx.globalCompositeOperation='lighter'
-    for(let i=0;i<110;i++){
-      const t=i/109
-      // A full spectrum every 24 seconds, with color traveling down the strand.
-      const hue = Math.round(170+155*t+(reduced?0:time*15))%360
-      if(!brushes[hue]){
-        const brush=document.createElement('canvas')
-        brush.width=brush.height=96
-        dab(brush.getContext('2d'),48,48,48,hue,1)
-        brushes[hue]=brush
+export function contactWave(footer,reduced){
+ const scene=document.createElement('div')
+ scene.className='wave-scene'
+ scene.setAttribute('aria-hidden','true')
+ footer.prepend(scene)
+ const canvas=document.createElement('canvas')
+ scene.append(canvas)
+ const render=ribbons(null,reduced,canvas)
+ let previousSpread
+ let width,height,lastFrame=-Infinity
+ const trail=[]
+ function touch(e){
+   const b=footer.getBoundingClientRect()
+   trail[0]={x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height,time:performance.now()/1000}
+ }
+ if(!reduced){
+   footer.addEventListener('pointermove',touch)
+   footer.addEventListener('pointerdown',touch)
+ }
+  const plane=document.createElement('canvas')
+  plane.className='floor'
+  plane.setAttribute('aria-hidden','true')
+  canvas.after(plane)
+  const grid=plane.getContext('2d')
+  let shade
+  function floor(time){
+    const w=width,h=height,top=h*(w<800?.64:.54),depth=h-top
+    const scale=Math.min(2,devicePixelRatio)
+    if(plane.width!==Math.round(w*scale)||plane.height!==Math.round(h*scale)){
+      plane.width=Math.round(w*scale)
+      plane.height=Math.round(h*scale)
+      grid.scale(scale,scale)
+      shade=grid.createLinearGradient(0,top,0,h)
+      shade.addColorStop(0,'#050a2200')
+      shade.addColorStop(.38,'#050a22af')
+      shade.addColorStop(1,'#02051aee')
+    }
+    grid.clearRect(0,0,w,h)
+    grid.fillStyle=shade
+    grid.fillRect(0,top,w,depth)
+    const step=Math.min(63,w*.105)
+    const point=trail.at(-1)
+    for(let row=0;row<30;row++){
+      const z=1/(1+row*.138),gap=z*step
+      const y=top+depth*z
+      const n=Math.ceil(w*.5/gap)
+      const opacity=Math.min(1,(z-.19)*4)*Math.min(1,(1.05-z)*3)
+      if(opacity<=0)continue
+      const glow=grid.createLinearGradient(0,0,w,0)
+      for(let j=0;j<=8;j++){
+        const x=j/8
+        const light=.5+.5*Math.cos(x*6.28+row*.24-time*1.1)
+        glow.addColorStop(x,'hsla('+(204-46*x)+',100%,'+(68+light*22)+'%,'+opacity*(.48+.5*light)+')')
       }
-      // Different wave speeds let the fine strand curl through the broad current.
-      const phase=5*t+1+.32*Math.sin(time*.52-6*t)
-      const x=w*(.5+.39*Math.sin(phase)+.045*Math.sin(11*t-time*.83))
-      const y=h*(.05+.9*t+.024*Math.sin(8*t-time*.65))
-      const r=s*(.10+.15*Math.cos(9*t-time*.58)**2)
-      const core=x+s*.085*Math.sin(22*t-1.25*time)
-      const radius=s*(.055+.012*Math.cos(16*t-time))
-      ctx.globalAlpha=.108
-      ctx.drawImage(brushes[hue],x-r,y-r,2*r,2*r)
-      ctx.globalAlpha=.17
-      ctx.drawImage(brushes[hue],core-radius,y-radius,2*radius,2*radius)
-    }
-    ctx.globalAlpha=1
-  }
-
-  // Mirror the current just above the shoreline. Wave displacement grows
-  // toward the foreground, where the same ripple spans more screen pixels.
-  function reflect(time) {
-    const w=canvas.width, h=canvas.height
-    const line=Math.floor(h*(width<800?.79:.73))
-    const depth=h-line
-    snapshot.drawImage(canvas,0,0)
-    ctx.save()
-    ctx.globalCompositeOperation='source-over'
-    ctx.fillStyle='#06132a'
-    ctx.fillRect(0,line,w,depth)
-    for(let i=0;i<depth;i++){
-      const z=i/depth
-      const swell=Math.sin(32*z-2*time)+.55*Math.sin(73*z+time)
-      const chop=Math.sin(1.74*i+3*time+2*swell)
-      const dx=w*(.003+.031*z)*(swell+chop)
-      const source=line-1-Math.min(line-1,Math.max(0,Math.round(i*(1.05-.25*z)+z*16*chop)))
-      ctx.globalAlpha=(.69-.48*z)*(.87+.13*chop)
-      ctx.drawImage(mirror,0,source,w,1,dx-w*.09,line+i,w*1.18,1)
-    }
-    ctx.globalAlpha=1
-    const gleam=ctx.createLinearGradient(0,line,0,h)
-    gleam.addColorStop(0,'#a7efff44')
-    gleam.addColorStop(.1,'#84dcff10')
-    gleam.addColorStop(1,'#02081b99')
-    ctx.fillStyle=gleam
-    ctx.fillRect(0,line,w,depth)
-    ctx.fillStyle='#d2ffff50'
-    ctx.fillRect(0,line,w,1)
-    for(const [x,y,offset] of [[.24,.30,0],[.73,.57,1.7],[.51,.16,3.1]]){
-      for(let n=0;n<3;n++){
-        const phase=((time+offset+4-n*.42)%4)/4
-        const r=Math.min(w*.18,105)*Math.sqrt(phase)
-        ctx.globalAlpha=.6*(1-phase)**2
-        ctx.strokeStyle='#c2faff'
-        ctx.beginPath()
-        ctx.ellipse(x*w,line+y*depth,r,r*.14,0,0,Math.PI*2)
-        ctx.stroke()
+      grid.fillStyle=glow
+      grid.beginPath()
+      for(let i=-n;i<=n;i++){
+        const x=w/2+i*gap
+        const pulse=point?Math.max(0,1-Math.hypot(x-w*point.x,y-h*point.y)/100)*(1-(time-point.time)):0
+        const lift=z*(17*Math.sin(i*.39-time+row*.33)*Math.cos(row*.37+time*.55))
+        const r=(.45+2.15*z)*(1+pulse)
+        const py=y+lift-12*pulse
+        grid.moveTo(x+r,py)
+        grid.ellipse(x,py,r,r*(.48+.4*z),0,0,Math.PI*2)
       }
+      grid.fill()
     }
-    ctx.restore()
   }
-
-  if(!reduced){
-    function touch(e) {
-      const box=footer.getBoundingClientRect(), time=performance.now()/1000
-      if(trail.length && time-trail[trail.length-1].time<.028)return
-      trail.push({x:(e.clientX-box.left)/box.width,y:(e.clientY-box.top)/box.height,time})
-      if(trail.length>12)trail.shift()
-    }
-    footer.addEventListener('pointermove',touch)
-    footer.addEventListener('pointerdown',touch)
-  }
-
   return (time,impact,spread)=>{
-    if(width!==footer.clientWidth || height!==footer.clientHeight)resize()
-    if(lastSpread!==spread){
+    if(previousSpread!==spread){
       footer.style.setProperty('--bloom',spread)
-      canvas.style.maskImage=spread===1?'none':
+      scene.style.maskImage=spread===1?'none':
         `radial-gradient(circle at 50% ${impact*100}%,black ${spread*100}%,transparent ${spread*125}%)`
-      lastSpread=spread
+      previousSpread=spread
     }
-    if(!spread || document.hidden)return
-    if(lastFrame!==-Infinity && (reduced || time-lastFrame<.032))return
+    if(!spread||document.hidden)return
+    if(reduced&&width===footer.clientWidth&&height===footer.clientHeight)return
+    if(time-lastFrame<.032&&!reduced)return
     lastFrame=time
-    flow(reduced?0:time)
-    while(trail.length && time-trail[0].time>=1)trail.shift()
-    for(const p of trail){
-      const age=Math.max(0,time-p.time)
-      dab(ctx,p.x*canvas.width,(p.y-age*.08)*canvas.height,
-        (.14+.13*age)*Math.min(canvas.width,canvas.height),180+p.x*145,.29*(1-age))
-    }
-    reflect(reduced?0:time)
+    width=footer.clientWidth
+    height=footer.clientHeight
+    if(trail.length&&time-trail[0].time>1)trail.length=0
+    render({pan:0},reduced?0:time,0,1)
+    floor(reduced?0:time)
   }
 }

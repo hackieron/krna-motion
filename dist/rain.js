@@ -1,5 +1,5 @@
-import {inkFlow} from './ink.js?v=3'
-import {ribbons} from './ribbons.js'
+import {contactWave} from './ink.js?v=4'
+import {ribbons} from './ribbons.js?v=2'
 import {wetButtons} from './buttons.js'
 import {camera,frameForest,projectView} from './camera.js?v=3'
 import {pointerWater} from './pointer.js'
@@ -254,7 +254,7 @@ function start(){
  const models=leaves.map(makeLeaf)
  const pointer=pointerWater(reduced)
  const footer=$('footer')
- const ink=inkFlow(footer,reduced)
+ const waveScene=contactWave(footer,reduced)
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
  let simulate=null,descent=null,prevOcean=0
@@ -300,7 +300,7 @@ function start(){
  function ocean(t,end){
   if(end.top>innerHeight*.35)descent=null
   if(end.top>innerHeight||reduced)return -5
-  // Keep the falling drop visible on slow frames, then let ink spread in real time.
+  // Keep the falling drop visible on slow frames, then let the wave spread in real time.
   if(descent!==null&&prevOcean-descent<.82&&t-prevOcean>.15)descent+=t-prevOcean-.15
   prevOcean=t
   const age=descent===null?-5:t-descent-.82
@@ -371,7 +371,7 @@ function start(){
   const depth=pondDepth(W/end.height)
   const impact=.395+.942/depth
   const spread=ease((age+.02)/1.65)
-  if(end.top<H)ink(t,impact,reduced?1:spread*ease((H*.35-end.top)/(.18*H)))
+  if(end.top<H)waveScene(t,impact,reduced?1:spread*ease((H*.35-end.top)/(.18*H)))
   const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)

@@ -1,10 +1,10 @@
 // Layer translucent filaments at different focal depths. The same scroll
 // coordinate drives the broad bend and the faster currents inside it.
-export function ribbons(nature,reduced){
- const layer=document.createElement('canvas')
- layer.id='ribbons'
+export function ribbons(nature,reduced,target){
+ const layer=target||document.createElement('canvas')
+ if(!target)layer.id='ribbons'
  layer.setAttribute('aria-hidden','true')
- nature.after(layer)
+ if(!target)nature.after(layer)
  const c=layer.getContext('2d')
  if(!c)return ()=>{}
  let previous=-1,priorY=-1
@@ -12,10 +12,11 @@ export function ribbons(nature,reduced){
   layer.style.opacity=amount
   if(!amount||(!reduced&&t-previous<.031&&Math.abs(priorY-y)<1))return
   previous=t;priorY=y
-  const ratio=Math.min(1.4,1450/innerWidth,1080/innerHeight)
-  const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+  const vw=target?target.clientWidth:innerWidth, vh=target?target.clientHeight:innerHeight
+  const ratio=Math.min(1.4,1450/vw,1080/vh)
+  const w=Math.round(vw*ratio),h=Math.round(vh*ratio)
   if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
-  const scroll=reduced?0:y/innerHeight
+  const scroll=reduced?0:y/vh
   const phase=scroll*.9+t*.135
   const width=Math.min(w,h*1.38)
   c.globalCompositeOperation='source-over'
