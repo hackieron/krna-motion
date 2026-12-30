@@ -5,6 +5,8 @@ export function inkFlow(footer, reduced) {
   canvas.setAttribute('aria-hidden','true')
   footer.prepend(canvas)
   const ctx = canvas.getContext('2d')
+  const mirror = document.createElement('canvas')
+  const snapshot = mirror.getContext('2d')
   const brushes = []
   const trail = []
   let width, height, lastSpread, lastFrame = -Infinity
@@ -23,6 +25,8 @@ export function inkFlow(footer, reduced) {
     const scale = Math.min(1,720/Math.max(width,height))
     canvas.width = Math.round(width*scale)
     canvas.height = Math.round(height*scale)
+    mirror.width = canvas.width
+    mirror.height = canvas.height
     lastFrame = -Infinity
   }
 
@@ -34,11 +38,13 @@ export function inkFlow(footer, reduced) {
     ctx.globalCompositeOperation='lighter'
     for(let i=0;i<110;i++){
       const t=i/109
-      if(!brushes[i]){
+      // A full spectrum every 24 seconds, with color traveling down the strand.
+      const hue = Math.round(170+155*t+(reduced?0:time*15))%360
+      if(!brushes[hue]){
         const brush=document.createElement('canvas')
         brush.width=brush.height=96
-        dab(brush.getContext('2d'),48,48,48,170+155*t,1)
-        brushes.push(brush)
+        dab(brush.getContext('2d'),48,48,48,hue,1)
+        brushes[hue]=brush
       }
       // Different wave speeds let the fine strand curl through the broad current.
       const phase=5*t+1+.32*Math.sin(time*.52-6*t)
@@ -48,11 +54,54 @@ export function inkFlow(footer, reduced) {
       const core=x+s*.085*Math.sin(22*t-1.25*time)
       const radius=s*(.055+.012*Math.cos(16*t-time))
       ctx.globalAlpha=.108
-      ctx.drawImage(brushes[i],x-r,y-r,2*r,2*r)
+      ctx.drawImage(brushes[hue],x-r,y-r,2*r,2*r)
       ctx.globalAlpha=.17
-      ctx.drawImage(brushes[i],core-radius,y-radius,2*radius,2*radius)
+      ctx.drawImage(brushes[hue],core-radius,y-radius,2*radius,2*radius)
     }
     ctx.globalAlpha=1
+  }
+
+  // Mirror the current just above the shoreline. Wave displacement grows
+  // toward the foreground, where the same ripple spans more screen pixels.
+  function reflect(time) {
+    const w=canvas.width, h=canvas.height
+    const line=Math.floor(h*(width<800?.79:.73))
+    const depth=h-line
+    snapshot.drawImage(canvas,0,0)
+    ctx.save()
+    ctx.globalCompositeOperation='source-over'
+    ctx.fillStyle='#06132a'
+    ctx.fillRect(0,line,w,depth)
+    for(let i=0;i<depth;i++){
+      const z=i/depth
+      const swell=Math.sin(32*z-2*time)+.55*Math.sin(73*z+time)
+      const chop=Math.sin(1.74*i+3*time+2*swell)
+      const dx=w*(.003+.031*z)*(swell+chop)
+      const source=line-1-Math.min(line-1,Math.max(0,Math.round(i*(1.05-.25*z)+z*16*chop)))
+      ctx.globalAlpha=(.69-.48*z)*(.87+.13*chop)
+      ctx.drawImage(mirror,0,source,w,1,dx-w*.09,line+i,w*1.18,1)
+    }
+    ctx.globalAlpha=1
+    const gleam=ctx.createLinearGradient(0,line,0,h)
+    gleam.addColorStop(0,'#a7efff44')
+    gleam.addColorStop(.1,'#84dcff10')
+    gleam.addColorStop(1,'#02081b99')
+    ctx.fillStyle=gleam
+    ctx.fillRect(0,line,w,depth)
+    ctx.fillStyle='#d2ffff50'
+    ctx.fillRect(0,line,w,1)
+    for(const [x,y,offset] of [[.24,.30,0],[.73,.57,1.7],[.51,.16,3.1]]){
+      for(let n=0;n<3;n++){
+        const phase=((time+offset+4-n*.42)%4)/4
+        const r=Math.min(w*.18,105)*Math.sqrt(phase)
+        ctx.globalAlpha=.6*(1-phase)**2
+        ctx.strokeStyle='#c2faff'
+        ctx.beginPath()
+        ctx.ellipse(x*w,line+y*depth,r,r*.14,0,0,Math.PI*2)
+        ctx.stroke()
+      }
+    }
+    ctx.restore()
   }
 
   if(!reduced){
@@ -84,5 +133,6 @@ export function inkFlow(footer, reduced) {
       dab(ctx,p.x*canvas.width,(p.y-age*.08)*canvas.height,
         (.14+.13*age)*Math.min(canvas.width,canvas.height),180+p.x*145,.29*(1-age))
     }
+    reflect(reduced?0:time)
   }
 }

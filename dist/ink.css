@@ -21,35 +21,34 @@
   letter-spacing:-.09em;margin:0;justify-self:end;
 }
 #root #contact h2 a{display:block;line-height:.9;font-weight:600}
-#contact h2 em{display:block;margin-left:.52em;color:#ffcaea;text-transform:none}
-#contact .channels {grid-area:2/1;width:min(100%,440px)}
-#root #contact .email,#contact .channels>a {
-  display:flex;align-items:center;justify-content:space-between;
-  width:100%;margin:0;font-size:clamp(18px,2vw,29px);
-  letter-spacing:-.04em;min-height:68px;border-bottom:1px solid #d9ffff73;
+#contact h2 em{display:block;margin-left:.52em;color:#ffcaea;text-transform:none;text-shadow:0 2px 8px #080c29aa,0 0 36px #080c2999}
+#contact .channels {
+  grid-area:2/1;display:grid;grid-template-columns:repeat(3,auto);
+  gap:clamp(14px,2vw,26px);justify-self:start;
 }
-#contact .contact-links{display:flex;justify-content:space-between;margin-top:12px}
-#contact .channels a{display:inline-flex;align-items:center;min-height:44px;gap:8px}
-#contact .channels>a:after,#contact .contact-links a:after{
-  content:'';width:13px;height:13px;
-  background:linear-gradient(currentColor,currentColor) right top/84% 1.5px no-repeat,
-    linear-gradient(currentColor,currentColor) right top/1.5px 84% no-repeat,
-    linear-gradient(135deg,transparent 45%,currentColor 46% 54%,transparent 55%);
+#contact .channels :is(a,button) {
+  width:clamp(60px,7vw,86px);aspect-ratio:1;padding:0;
+  display:grid;place-items:center;border-radius:50%;color:white;
+  background:linear-gradient(145deg,#ffffff38,#07133088 58%,#cff5ff32);
+  border:1px solid #ffffff70;backdrop-filter:blur(9px);
+  box-shadow:inset 1px 2px 3px #ffffff80,inset 0 -3px 7px #bdefff40,0 8px 22px #01092266;
 }
-#contact .channels a:is(:hover,:focus-visible){color:#abffe5}
+#contact .channels svg{width:41%;height:auto;aspect-ratio:1}
+#contact .channels :is(a,button):is(:hover,:focus-visible){
+  outline:2px solid #acfbea;outline-offset:4px;color:#acfbea;
+}
+#contact .channels [role=status]{position:absolute;top:105%;width:100%;text-align:center}
 #root #contact .tail{display:flex;grid-column:span 2;justify-content:space-between;margin:0;width:100%;gap:8px}
 #root #contact .tail>*{margin:0}
 @media(max-width:800px){
   #root #contact .wrap{display:flex;flex-direction:column;justify-content:space-between;gap:24px}
   #root #contact h2{font-size:min(23vw,14svh)}
-  #root #contact .email,#contact .channels>a{font-size:clamp(18px,5vw,24px);min-height:58px}
-  #contact .contact-links a{font-size:14px;gap:4px}
   #root #contact .tail>*{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){
   #root #contact{--bloom:1}
 }
-#root #contact h2 a{text-transform:none}
+#root #contact h2 a{text-transform:none;text-shadow:0 2px 8px #080c29aa,0 0 36px #080c2999}
 #root #contact .wrap{isolation:isolate}
 #contact .channels{position:relative}
 #contact .channels:before{
