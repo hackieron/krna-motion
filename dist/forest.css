@@ -40,8 +40,11 @@
  #root footer .wrap{transform:translateY(-12svh)}
  #root footer{background-size:auto 100%}
 }
-#water-pointer,.click-wave{position:fixed;top:0;left:0;z-index:2147483646;pointer-events:none}
-#water-pointer{width:144px;height:144px}
+#water-pointer,#water-drop,.click-wave{position:fixed;top:0;left:0;z-index:2147483646;pointer-events:none}
+#water-pointer{width:680px;height:680px}
+#water-drop{width:144px;height:144px}
+.water-pointer{opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s .12s}
+html.water-mouse .water-pointer{opacity:1;visibility:visible;transition:none}
 html.water-mouse,html.water-mouse *{cursor:none!important}
 .click-wave{width:64px;height:64px;box-sizing:border-box;border-radius:50%;border:1px solid #acf0ffad;box-shadow:0 0 7px #59bfff66,inset 0 0 9px #86dfff55;animation:capillary .78s ease-out both}
 @keyframes capillary{from{transform:translate(-50%,-50%) scale(.12);opacity:1}to{transform:translate(-50%,-50%) scale(3.8);opacity:0}}

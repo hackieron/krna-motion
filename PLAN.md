@@ -64,6 +64,9 @@ predate the ribbon and colour decisions.
   About text. The drop then becomes the approved "What flows into the work"
   section, described below. Everything merges back into one drop on the way to
   Experience.
+- [x] **Water cursor** (added by the owner between steps 3 and 4). The mouse
+  pointer is a sloshing drop that breaks apart in quick moves and gathers again.
+  Look: `prototype/stills/cursor.webp`, notes in `prototype/cursor/NOTES.md`.
 - [ ] **4. Leaf and pond.** Leaf droops under a visible load, drop rolls, hangs,
   snaps free, leaf springs back. Less idle sway, occasional gusts. Constant
   gravity into the pond, matching splash gravity, soft ripples rather than
@@ -208,3 +211,31 @@ next step needs, what is untested.
   and 0.42 on phone, the drop alone 0.10. Mesh: desktop 160x44x5, phone 256x32x3.
 - Untested: any real GPU or phone, Safari, Firefox, a screen reader, and whether
   the flow shaders cause a hitch at their first use, just after the ring gathers.
+
+### Water cursor
+
+- `dist/slosh.js` draws it, `dist/pointer.js` decides where, how calm and how
+  joined. Both are idle on touch devices: the canvas and its WebGL context are
+  made at the first mouse move. Until its shader is ready the normal cursor stays.
+- The old drop is kept in `pointer.js` (`simple`) for browsers without WebGL 2
+  and while the context is lost.
+- Near other water a neck reaches over, inside it the drop shrinks to a bead. The
+  main drop no longer slides toward the water, it stays on the pointer. Shrinks
+  further on the droplet buttons. `quiet` picks the calm places: paragraphs, long
+  list items and the stack panel fully, links and buttons by half.
+- Changed from the prototype: strands and swallowed drops shrink away instead of
+  vanishing, colour is measured from the pointer so it no longer flickers when
+  the canvas moves, the leash is 300 px instead of 330 so nothing meets the
+  canvas edge, and it comes to rest after about 3 s without movement.
+- The normal cursor now also stays over the new project viewer (`.dive`).
+- For step 4: `surface()` in `pointer.js` finds the leaf and pond water from
+  `leaf.strip` and `pond` in `pointer.update`. Keep those fields.
+- Cost: canvas 680 px square at up to 1.5x, following `pace.quality`, split into
+  289 cells of which only those with water are shaded: about 5 at rest and 31 in
+  wild movement (11%). No drawing at rest, except close to moving water. Economy
+  halves the loose drops. One more WebGL context: 9 at most with a project open.
+- Checks: `node tools/cursor.js OUT.png --path swing` makes a contact sheet from
+  real mouse input. Same number of drops and return time (under 2 s) at 30, 60,
+  75 and 144 Hz.
+- Untested: any real GPU or high refresh display, Safari, Firefox, how it feels
+  in the hand, and the delay behind the system cursor on a slow machine.
