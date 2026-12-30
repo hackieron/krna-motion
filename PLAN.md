@@ -61,8 +61,9 @@ predate the ribbon and colour decisions.
   cheaper phone tier. The other sections must keep working.
 - [ ] **3. Drop, ring to drop, tech stack.** One water material for ring and
   drop. Ring breaks at its thin tail and gathers into one drop, routed clear of
-  About text. Stretch, pinch and split into the skills, labels only after each
-  drop settles. Merge back one by one on the way to Experience.
+  About text. The drop then becomes the approved "What flows into the work"
+  section, described below. Everything merges back into one drop on the way to
+  Experience.
 - [ ] **4. Leaf and pond.** Leaf droops under a visible load, drop rolls, hangs,
   snaps free, leaf springs back. Less idle sway, occasional gusts. Constant
   gravity into the pond, matching splash gravity, soft ripples rather than
@@ -74,6 +75,35 @@ predate the ribbon and colour decisions.
   size (`rain.webp`, `deck.glb`, `veins.webp`), pre-blurred background, baked
   leaf shadow, full scroll check both ways, updated `RAIN.md`. List unused files
   for the owner to approve before deleting any.
+
+## Tech stack section (approved by the owner)
+
+`prototype/stills/stack-focus.webp` is the approved desktop look. It replaces
+`tech-stack.webp`. `stack-phone.webp` is a proposed phone layout the owner has
+seen but not commented on. Source: `prototype/tech-stack.html`, `streams.js`,
+rendered by `render-stack.js`.
+
+- Title "What flows into the work". The drop lands low in the centre and throws
+  up three streams with torn edges and spray, like the hero water. Each stream
+  is a project or job, and its technologies swell up on it as drops.
+  - HRIS, web application: Laravel, React, MySQL
+  - DateMate + Inventory, mobile apps: React Native, Expo, TypeScript
+  - Pixel8, client REST APIs: PHP, CodeIgniter, MySQL
+- Labels appear only after their drop settles and never overlap a drop, a
+  stream or each other. In the still, "TypeScript" sits too close to MySQL.
+- Selecting a stream by pointer, touch or keyboard brightens it and dims the
+  others. A small panel shows a short description and "Explore project", which
+  opens the existing project view. Pixel8 is a job, so its panel has no project
+  link. Start with nothing selected and all streams at full strength. Selecting
+  again, Escape or scrolling away clears it. The panel must stay readable over
+  the ribbons, and all text must exist as real HTML.
+- Fix from the still: the base of the water is too blocky and shows a hard
+  horizontal seam where dimming starts. Fade the dimming, smooth the base.
+- Phone: one stream down the side passing each project in turn.
+- Shared tools still need a place: Git, Docker, Postman, VS Code, Claude Code,
+  Redis, PostgreSQL, JavaScript, TanStack Query, MapLibre. Until the owner says
+  which project used them, show them as a quiet row of small drops labelled as
+  tools, with no claim about a project. Do not drop any and do not invent links.
 
 ## Log
 
