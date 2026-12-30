@@ -344,6 +344,7 @@ function blade(canvas,index){
  }
 }
 export function makeLeaf(el,index){
+ const numeral=el.parentElement.querySelector(".role-index img")
  const canvas=el.querySelector('canvas')
  let deflection=0,velocity=0,priorLoad=0
  let draw,started=false,gpu=false,prevU=.32,lastTime=0,slip=0
@@ -378,6 +379,7 @@ export function makeLeaf(el,index){
   const twist=.26+.19*sin(t*.85+index*2.5)
   const view=rig(u,bend,twist,index,slide)
   if(near){
+   if(numeral)numeral.style.transform=`translateY(${-bend*32}%) skewX(${bend*15}deg) scaleY(${1-.025*load})`
    const ok=draw?.(rect,bend,twist,u,load,t,amount,slip,view)
    active=gpu&&ok&&amount>0
    el.classList.toggle('painted',!!ok)

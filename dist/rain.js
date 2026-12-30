@@ -2,7 +2,7 @@ import {ribbons} from './ribbons.js'
 import {wetButtons} from './buttons.js'
 import {camera,frameForest,projectView} from './camera.js?v=3'
 import {pointerWater} from './pointer.js'
-import {makeLeaf} from './canopy.js?v=3'
+import {makeLeaf} from './canopy.js?v=4'
 import {liquid} from './liquid.js?v=12'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
