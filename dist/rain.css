@@ -31,15 +31,7 @@ body #root{isolation:isolate}
 .current{position:absolute;inset:-23%;width:146%;height:146%;pointer-events:none}
 #root .signet{animation:none;filter:brightness(1.4);background:none}
 #root .lower{overflow:clip}
-#pool{position:relative;text-align:center;padding:7vh 0}
-#pool h2{font-size:clamp(38px,6vw,98px)}
-.poolGrid{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:32px 0;margin:6vh auto;width:min(96%,1200px)}
-.pearl{display:grid;place-items:center;font-size:clamp(12px,1vw,16px);gap:6px;position:relative}
-.pearl i{display:grid;place-items:center;width:clamp(72px,9vw,134px);aspect-ratio:1;background:linear-gradient(#00191c50,#00191c50),url(rain.webp?v=2) center/contain;clip-path:ellipse(43% 44%);transition:scale .4s}
-.pearl img{width:31%;filter:invert(1) drop-shadow(0 2px 4px black)}
-.pearl:hover i{scale:1.15}
-.pearl:hover:before,.pearl:hover:after{content:"";position:absolute;top:32%;width:74%;height:38%;border-radius:50%;border:1px solid #bfedff;animation:ripple 1.8s infinite;pointer-events:none}
-.pearl:hover:after{animation-delay:.8s}
+#pool{position:relative}
 @keyframes ripple{to{transform:scale(2);opacity:0}}
 #bridge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #root #experience{padding-block:15vh;perspective:1400px}
@@ -52,7 +44,6 @@ body #root{isolation:isolate}
 #impact{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @media(max-width:760px){
 body #root h1{font-size:min(13vw,76px)}
-.poolGrid{grid-template-columns:repeat(3,1fr);gap:20px 0}
 #root .lower .job{width:95%}
 #root footer h2{font-size:13vw}
 }
@@ -61,7 +52,6 @@ body #root h1{font-size:min(13vw,76px)}
 #showers{width:100%;height:100%}
 #fall{z-index:1}
 #root .lower .job:focus-within{z-index:3!important}
-@media(prefers-reduced-motion:reduce){.pearl i{background-image:url(still.webp?v=2)}.pearl:hover:before,.pearl:hover:after{animation:none}}
 #root .crystal:before,#root #experience:before,#root .lower .job:before{display:none}
 #root .crystal:after{background:radial-gradient(ellipse at bottom left,rgba(var(--glow),.5),transparent 72%);transition:background 1s}
 #root .welcome .line:last-child span{animation:none;color:#c2e7ec}
@@ -73,7 +63,7 @@ body #root h1{font-size:min(13vw,76px)}
 #root #experience{padding-bottom:30vh}
 #opening:after{z-index:1}
 #opening img{filter:drop-shadow(0 0 7px #daffff66)}
-#opening img,.pearl i,#bridge,#impact,#root .signet{filter:saturate(.22) brightness(1.16)}
+#opening img,#bridge,#impact,#root .signet{filter:saturate(.22) brightness(1.16)}
 #root .crystal,#root .current,#root #fall{filter:saturate(.18)}
 #root .crystal:after{background:radial-gradient(ellipse at bottom left,rgba(var(--glow),.2),transparent 68%)}
 #root .lower .job:is(.expanded,:not(.expanded)){
@@ -85,11 +75,7 @@ body #root h1{font-size:min(13vw,76px)}
 #root .lower .job.expanded{background-color:#050b0e99}
 #root .lower .job small{color:#dde5e7}
 #root .glint{background:linear-gradient(0deg,#060b0ed9,transparent 40%)}
-#root .pearl i{background-color:transparent;background-image:url(rain.webp?v=2)}
-@media(prefers-reduced-motion:reduce){#root .pearl i{background-image:url(still.webp?v=2)}}
 #root .current,#root #fall{filter:none}
-#root .pearl i{background-position:center;background-size:contain;background-repeat:no-repeat;clip-path:none}
-#root .pearl i{position:relative}
 body #root .lower:not(:has(#pool)) .skills{display:block}
 #root .orbit-mark{visibility:hidden}
 #root .current{opacity:var(--orbit,0)}
@@ -100,8 +86,6 @@ body #root .lower:not(:has(#pool)) .skills{display:block}
 #opening:after{backdrop-filter:blur(var(--blur,0px))}
 #opening button{z-index:6}
 #water-body{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18)}
-body #root #pool .pearl i{background:none;filter:none}
-#root .pearl img{filter:invert(1) drop-shadow(0 1px 4px #000)}
 #opening{animation-duration:5.62s;pointer-events:none}
 #opening button{pointer-events:auto}
 
@@ -120,17 +104,6 @@ footer #showers{position:absolute}
 @media(max-aspect-ratio:10/9){#root #swell{object-fit:cover;object-position:66% center}}
 @media(max-width:700px){#root footer .wrap{transform:translateY(-6svh)}}
 
-/* The three application layers share one positioning context with the water. */
-#pool .poolGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;width:90%;gap:0;align-items:start}
-.poolGrid section{display:grid;gap:clamp(10px,1.4vw,20px);align-content:start;padding:0 8%}
-.poolGrid section+section{border-left:1px solid #e6ffff26}
-.poolGrid h3{font-size:clamp(24px,2.6vw,38px);letter-spacing:-.04em;margin-bottom:20px}
-#pool .pearl{display:flex;gap:clamp(12px,1.55vw,25px);font-size:clamp(15px,1.28vw,18px);align-items:center;justify-content:flex-start;will-change:transform}
-#pool .pearl i{width:clamp(60px,5.8vw,78px);flex:none}
-#pool .pearl img{width:38%}
-#pool .pearl:hover:before,#pool .pearl:hover:after{width:35%;left:0;top:25%}
-#shared-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff26;padding-top:22px;margin-top:30px}
-#shared-tools .pearl{padding-left:8%}
 #root .lower .glass-job.job{
  isolation:isolate;position:relative;width:min(83%,960px);margin:clamp(72px,14vh,175px) auto;
  padding:clamp(30px,4.4vw,68px);border-radius:clamp(24px,3.5vw,48px);
@@ -149,12 +122,6 @@ footer #showers{position:absolute}
 #root .glass-job .tags span{background:#06141d3d;border:1px solid #ffffff64}
 #root #experience{padding-block:9vh}
 @media(max-width:760px){
- #pool .poolGrid{width:96%}
- .poolGrid section{padding:0 2%;gap:15px}
- .poolGrid h3{font-size:clamp(18px,5vw,24px);margin-bottom:6px}
- #pool .pearl{flex-direction:column;gap:5px;text-align:center;font-size:12px}
- #pool .pearl i{width:60px}
- #shared-tools .pearl{padding:0}
  #root .lower .glass-job.job{width:97%;padding:28px 22px}
 }
 
@@ -179,12 +146,10 @@ body:has(dialog[open],.viewer) #near-water{display:none}
 :root.economy #nature {filter:none;background-color:#04101a;background-blend-mode:soft-light}
 :root.economy #nature:before {background-color:#081b19;background-blend-mode:soft-light}
 :root.economy :is(#water-body,#near-water,.leaf,#opening img) {filter:none!important}
-:root.economy #water-body.lens,:root.economy #root .pearl i {background-image:url(still.webp?v=2)}
+:root.economy #water-body.lens {background-image:url(still.webp?v=2)}
 :root.economy #opening:after,:root.economy #root :is(.crystal,.job,.channels a,.channels button) {
   backdrop-filter:none!important;-webkit-backdrop-filter:none!important
 }
 :root.lite #root * {animation:none!important;scroll-behavior:auto}
 :root.lite #root [data-reveal] {opacity:1;visibility:visible}
-:root.lite body #root #pool .pearl i {background:url(still.webp?v=2) center/contain no-repeat}
 :root.lite #ribbons,:root.lite #nature:before {transition:opacity .3s}
-:root.lite #root #pool .pearl {will-change:auto}

@@ -1,8 +1,8 @@
 import {controls} from './buttons.js?v=3'
-import {ringAt} from './hero.js?v=1'
+import {ringAt} from './hero.js?v=2'
 // Hit test the simulated surface rather than the rectangular canvas.
 function surface(s,x,y){
- const {leaf,parts,open,ring}=s
+ const {leaf,strips,ring}=s
  let best=30,target
  function check(cx,cy,r){
   const d=Math.hypot(x-cx,y-cy),gap=d-r
@@ -12,15 +12,12 @@ function surface(s,x,y){
   target={x:cx+(x-cx)*k,y:cy+(y-cy)*k,gap}
  }
  if(leaf.active)for(const pt of leaf.strip)check(...pt)
- else if(open>.02){
-  for(let i=0;i<parts.length;i+=3)check(parts[i],parts[i+1],parts[i+2])
-  if(open<.55)check(s.x,s.y,s.size*.4*(1-open/.55))
- }else if(ring){
+ else if(ring){
   for(let i=0;i<150;i++){
    const [cx,cy,r]=ringAt(i/150*Math.PI*2,ring)
    check(ring.x+cx,ring.y+cy,r)
   }
- }else if(s.opacity>.2)check(s.x,s.y,s.size*.41)
+ }else if(s.opacity>.2)for(const pt of strips)check(...pt)
  if(y>s.pond&&s.pond<innerHeight)return {x,y,gap:-6}
  return target
 }
@@ -114,7 +111,7 @@ export function pointerWater(reduced){
    document.body.append(wave)
    setTimeout(()=>wave.remove(),1100)
   }
-  for(const el of document.querySelectorAll('nav a,main h2,.role-copy>*,.pearl i,.stack-line,footer a,button')){
+  for(const el of document.querySelectorAll('nav a,main h2,.role-copy>*,.flow-stage li i,.flow-tools li,.stack-line,footer a,button')){
    const r=el.getBoundingClientRect()
    if(r.bottom<0||r.top>innerHeight||!r.width)continue
    const a=r.left+r.width/2-x,b=r.top+r.height/2-y,d=Math.hypot(a,b)

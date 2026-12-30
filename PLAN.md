@@ -59,7 +59,7 @@ predate the ribbon and colour decisions.
   and ribbon blend, card removed, device in the middle of the water. Reduced
   internal resolution with a clean upscale, bounded march steps, simpler spray,
   cheaper phone tier. The other sections must keep working.
-- [ ] **3. Drop, ring to drop, tech stack.** One water material for ring and
+- [x] **3. Drop, ring to drop, tech stack.** One water material for ring and
   drop. Ring breaks at its thin tail and gathers into one drop, routed clear of
   About text. The drop then becomes the approved "What flows into the work"
   section, described below. Everything merges back into one drop on the way to
@@ -175,3 +175,36 @@ next step needs, what is untested.
   GPU well, so this needs a real device to settle.
 - Untested: any real GPU or phone. Watch the `color-dodge` glow layer and the
   canvas copy for the near layer first if a phone struggles.
+
+### Step 3, Drop and tech stack
+
+- `dist/flow.js`: a second body for `water.js`, in the ring's own WebGL context
+  and with its material. It is one mesh of tubes read from a small table: the
+  drop, the streams, and a row of loose drops. Near the drop the vertices are
+  pulled onto one blended surface, so joints have no crease. No perspective, no
+  ray marching, one layer on `#far-water`.
+- `dist/stack.js`: section markup, layout numbers, selection, and the journey.
+  `way` counts stops (0 ring, 1 above About, 2 beside it, 3 stack, 4 leaf).
+  Scroll picks the goal, springs and GRAVITY do the rest, both ways. A jump over
+  several stops skips them. `dist/stack.css` holds the layout. Old column code
+  is gone from `rain.js`, `rain.css` and `liquid.js`.
+- The ring breaks at a thin tail (`cut`) and gathers in a crest (`anchor`).
+  `ringSpine` in `water.js` and `ringAt` in `hero.js` must stay in step.
+- For step 4: `rain.js` gives stack.js an `exit` (x, y, r, follow) for the leaf,
+  the flight between leaves and the fall into the pond, so the new drop does all
+  of these. The leaf still draws its own drop, but now waits for ours (`arrived`),
+  which then fades (`veil`). `pale` in stack.js clears the colour on the way.
+- For step 5: `liquid.js` is only the lens of the opening now. The ring still
+  opens from it by the old cross-fade. It opens as one thick arc, no longer from
+  two evenly shrinking ends.
+- Pictures for lite and no WebGL 2: `flow-wide.webp`, `flow-tall.webp` (110 KB).
+  Run `node tools/stack.js` again after changing the layout or the look.
+- `node tools/frames.js` makes a contact sheet of any movement, see its header.
+- Copy for DateMate + Inventory and Pixel8 is condensed from existing site text;
+  the owner has not seen it. Their panel has two links, one per project.
+- Opening a project from the stack drops the `#hash` from the address, or going
+  back would scroll to the section an earlier menu link named.
+- Relative cost on the software renderer, hero ring = 1: streams 0.51 on desktop
+  and 0.42 on phone, the drop alone 0.10. Mesh: desktop 160x44x5, phone 256x32x3.
+- Untested: any real GPU or phone, Safari, Firefox, a screen reader, and whether
+  the flow shaders cause a hitch at their first use, just after the ring gathers.

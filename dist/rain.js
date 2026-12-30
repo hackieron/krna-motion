@@ -1,11 +1,12 @@
 import {contactWave} from './ink.js?v=7'
 import {ribbons} from './ribbons.js?v=5'
-import {heroWater,ringAt,stillWater} from './hero.js?v=1'
+import {heroWater,orient,stillWater} from './hero.js?v=2'
+import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=1'
 import {wetButtons} from './buttons.js?v=3'
 import {camera,frameForest,projectView} from './camera.js?v=3'
-import {pointerWater} from './pointer.js?v=3'
+import {pointerWater} from './pointer.js?v=4'
 import {makeLeaf} from './canopy.js?v=6'
-import {liquid} from './liquid.js?v=13'
+import {liquid} from './liquid.js?v=14'
 import {decay,pace} from './motion.js?v=1'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -124,7 +125,7 @@ function software(canvas){
  stamp.width=stamp.height=256
  const brush=stamp.getContext('2d')
  let painted=false
- return ({x,y,time:t,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
+ return ({x,y,time:t,fall,radius,motion,view})=>{
   const w=innerWidth,h=innerHeight
   const ratio=economy()?Math.min(.75,850/Math.max(w,h)):1
   const cw=Math.round(w*ratio),ch=Math.round(h*ratio)
@@ -132,7 +133,7 @@ function software(canvas){
   c.setTransform(cw/w,0,0,ch/h,0,0)
   c.clearRect(0,0,w,h)
   if(!drop.naturalWidth)return
-  if(!split&&!wrap){
+  if(!fall){
    const width=radius*2.38
    c.drawImage(drop,x-width/2,y-width/2,width,width)
    return
@@ -142,47 +143,23 @@ function software(canvas){
    brush.drawImage(drop,0,0,256,256)
    painted=true
   }
-  if(split){
-   function bead(x,y,r){
-    if(r<1)return
-    const diameter=r*2.38
-    c.drawImage(stamp,x-diameter/2,y-diameter/2,diameter,diameter)
-   }
-   bead(x,y,radius)
-   for(let i=0;i<parts.length;i+=3)bead(parts[i],parts[i+1],parts[i+2])
-   tint()
-   return
-  }
   c.save()
   c.beginPath()
   function disc(a,b,r){
    c.moveTo(a+r,b);c.arc(a,b,r,0,tau)
   }
-  if(wrap>0){
-   for(let i=-168;i<=168;i++){
-    const a=PI*i/168*wrap, wave=a-PI*t
-    const offset=axes[3]*wrap*(.44*sin(3*wave)+.18*sin(5*wave+t))
-    const dx=(axes[0]+offset)*sin(a)
-    const dy=(axes[1]+offset)*cos(a)-axes[1]+axes[2]*dx
-    const width=axes[3]*(1+.29*cos(wave)+.2*sin(4*wave))
-    disc(x+dx,y+dy,radius+(width-radius)*Math.sqrt(wrap))
-   }
-  }else if(fall){
+  {
    for(let i=0;i<=20;i++){
     const u=i/20,d=radius*fall*2.4*u
     const theta=motion+.46*sin(t*2)*u
     disc(x-d*cos(theta),y-d*sin(theta),radius*(1-.82*u*fall))
    }
-  }else{
-   disc(x,y,radius)
-   for(let i=0;i<parts.length;i+=3)disc(parts[i],parts[i+1],parts[i+2])
   }
   c.clip()
-  if(!wrap){
-   c.translate(x,y)
-   c.rotate(motion)
-   c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
-  }else c.drawImage(stamp,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
+
+  c.translate(x,y)
+  c.rotate(motion)
+  c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
   c.restore()
   tint()
   function tint(){
@@ -223,32 +200,6 @@ function start(){
  $('.signet').src='still.webp?v=2'
  const pool=add($('.lower'),'section','pool')
  $('#experience').before(pool)
- pool.innerHTML='<h2>Tech stack</h2><div class="poolGrid"></div>'
- const grid=$('.poolGrid')
- const icons='react typescript javascript react expo reactquery maplibre php laravel mysql postgresql redis git docker code postman claude'.split(' ')
- const names=Array.from(document.querySelectorAll('.skills p span'),s=>s.textContent)
- const items=[]
- const groups=[
-  ['Database',[9,10,11]],
-  ['API',[7,8,5,15,13]],
-  ['Interface',[0,1,2,3,4,6]]
- ]
- function technology(parent,i,group){
-  const node=add(parent,'div','skill'+i)
-  node.className='pearl'
-  node.innerHTML='<i><img alt="" src="icons/'+icons[i]+'.svg"></i><span></span>'
-  node.lastChild.textContent=names[i]
-  items.push({node,group})
- }
- groups.forEach(([label,indices],group)=>{
-  const section=add(grid,'section','stack'+group)
-  add(section,'h3','stacklabel'+group).textContent=label
-  indices.forEach(i=>technology(section,i,group))
- })
- // These tools are used across all three layers.
- const shared=add(grid,'div','shared-tools')
- shared.setAttribute('aria-label','Tools used across all three groups')
- ;[12,14,16].forEach((i,group)=>technology(shared,i,group))
  const ribbonLayer=$('#ribbons')
  // The ring keeps to the device, wherever the layout puts it.
  const upright=()=>innerWidth<=760&&innerHeight>innerWidth
@@ -281,6 +232,7 @@ function start(){
  // Lite pages use the static leaf and bead artwork and only repaint on resize.
  if(lite){
   canvas.remove()
+  stackMarkup(pool);choosing(pool);stillStack(pool)
   stillRing(stillWater(far,theater))
   far.remove()
   const footer=$('footer')
@@ -300,22 +252,12 @@ function start(){
   forest.observe($('#experience'))
   return
  }
- const parts=new Float32Array(items.length*3)
  const ring=heroWater(far,theater)
+ const stack=makeStack({pool,ring,reduced})
+ if(!ring.water)stillStack(pool)
  // Page columns the ring keeps between, so spray stays off the project text.
  const lane=[-.1,1.1]
- let metrics=[]
- function measure(){
-  metrics=items.map(({node,group})=>{
-   const icon=node.firstChild
-   return {node,group,x:node.offsetLeft+icon.offsetLeft+icon.offsetWidth/2,
-    y:node.offsetTop+icon.offsetTop+icon.offsetHeight/2,r:icon.offsetWidth*.417}
-  })
- }
- measure()
- const resize=new ResizeObserver(measure)
- resize.observe(grid)
- document.fonts.ready.then(measure)
+ const field=$('.flow-stage')
  const leaves=[...document.querySelectorAll('#experience .leaf')]
  const models=leaves.map(makeLeaf)
  const pointer=pointerWater(reduced)
@@ -377,7 +319,7 @@ function start(){
   return age
  }
  let smoothScroll=scrollY,dt=1/60
- let lastX,lastY,velocityX=0,velocityY=0
+ let lastX,lastY,velocityX=0,velocityY=0,arrived=false,veil=0
  // One screen-space anchor drives the lens, the split origin and the sea impact.
  // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
@@ -398,7 +340,7 @@ function start(){
    const slide=ease(positions[i]/.84)
    const u=.32+.68*slide
    const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
-   const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0?1:0
+   const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0&&arrived?1:0
    const pt=models[i](t,r,u,load,amount,reduced?0:slide,pointer.kick(r,t))
    pt.y+=pt.radius*(-.33+.95*clamp((u-.89)/.11)**2)
    return pt
@@ -420,14 +362,13 @@ function start(){
  function route(t){
   const W=innerWidth,H=innerHeight
   const lag=scrollY-smoothScroll
-  const g=grid.getBoundingClientRect(),end=$('footer').getBoundingClientRect()
+  const g=field.getBoundingClientRect(),below=pool.getBoundingClientRect().bottom,end=$('footer').getBoundingClientRect()
   const stage=travel?.getBoundingClientRect()
   const project=$('.film')?.getBoundingClientRect()
   const enter=ease((H*.92-g.top-lag)/(.66*H))
-  const leave=ease((H*.45-g.bottom-lag)/(.50*H))
+  const leave=ease((H*.45-below-lag)/(.50*H))
   const open=reduced?1:enter*(1-leave)
   const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
-  const approach=ease((H*1.58-g.top-lag)/(.66*H))
 
   const coast=W<=820?ease((H*.96-end.top)/(.7*H)):ease((H*.34-end.top)/(.165*H))
   const age=ocean(t,end)
@@ -441,25 +382,18 @@ function start(){
   const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
-  const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
+  // The opening opens the ring by its own clock. After that stack.js decides.
+  const script=opening&&clock<7.4?(1-release)*ease((clock-5.62)/1.78):null
 
   const side=stage?.width||W*.6
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
-  let x=mix(stage?stage.left+side*.3:W*.5,W*(.28+.13*sin(path*tau+t*.44)),release)
-  let y=mix(stage?stage.top+side*.75:H*.5,H*(.49-.19*sin(path*PI)+.025*sin(t*2)),release)
-  x=mix(x,W*.5,approach)
-  y=mix(y,H*.68,approach)
-  const cy=mix(H*.68,H*.31,enter)* (1-leave)+H*.39*leave
-  if(enter>0)y=cy
-  const nearText=release*(1-enter)
-  if(W<760)x=mix(x,W*.922,nearText)
   const leaf=canopy(t,H,lag,coast)
   const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
-  chapterView(view,t,orbit,open,dt)
+  chapterView(view,t,script??stack.grown,open,dt)
   canvas.style.setProperty('--saturation',.5+.55*view.tint)
   frameForest(nature,view);frameForest(foliage,view)
   foliage.style.opacity=.85*ribbonLayer.style.opacity
-  currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
+  currents(view,t,smoothScroll,(1-leave)*(1-.25*open)*ease((clock-4.4)/1.18))
   if(!reduced && end.top<H){
    const pivot=impact
    for(const node of [sea,$('#pond-ripples')])if(node){
@@ -467,31 +401,21 @@ function start(){
     node.style.transform='scale('+view.pond+')'
    }
   }
-  const fall=leaf.arrival*(1-open)
-  const track=fall*(1-coast)
-  view.clearDrop=fall
-  const wrap=0,axes=[0,0,0,0]
-  x=mix(x,leaf.x,fall)
-  y=mix(y,leaf.y,fall)
-  x=mix(x,W*.5,W<=820?ease((coast-.4)/.6):coast)
-  y=mix(y,end.top+seaY*end.height,coast)
   nature.style.setProperty('--forest',ease((clock-4.4)/1.18))
-  let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
-  size=mix(size,Math.min(W*.38,196),approach*(1-fall))
-  if(W<760)size=mix(size,40,nearText)
-  size=mix(size,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall)
-  size=mix(size,end.height*.138/depth,coast)
-  size*=view.zoom
+  // Where the drop goes after the stack: down the margin, onto the leaf, and
+  // from there into the pond.
+  const fall=leaf.arrival,track=fall*(1-coast)
+  const exit={x:mix(stack.lane,leaf.x,fall),y:mix(H*.42,leaf.y,fall),follow:14+track*75}
+  exit.x=mix(exit.x,W*.5,W<=820?ease((coast-.4)/.6):coast)
+  exit.y=mix(exit.y,end.top+seaY*end.height,coast)
+  exit.r=.42*view.zoom*mix(mix(stack.laneR*2.2,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall),end.height*.138/depth,coast)
+  // The falling drop of the opening.
+  let x=stage?stage.left+side*.3:W*.5,y=stage?stage.top+side*.75:H*.5,size=Math.max(42,side*.123)*view.zoom
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
    x=mix(W*(.5+.135*view.pan*view.macro),x,reveal)
    y=mix(H*(.08+.42*ease(clock/2.38)),y,reveal)
    size=mix(mix(12+21*ease((clock-.5)/1.8),Math.min(W*1.72,H*2.16),zoom),Math.min(W*.65,H*.72),back)*(1-reveal)+size*reveal
-  }
-  // Follow the actual viewport edge when the mobile browser toolbar moves.
-  if(!opening&&!wrap&&track<.2){
-   x=Math.min(W-size*.4,Math.max(size*.4,x))
-   y=Math.min(H-size*.4,Math.max(size*.4,y))
   }
   // Opening a project lowers the ring into the pool under the screenshot.
   const dive=window.projectDive
@@ -505,49 +429,59 @@ function start(){
   // The device grows between the hero and the projects, so make room for it.
   const shown=reduced?0:ease(smoothScroll/(H*.8))
   home.y+=side*(upright()?.015:.06)*shown
-  const state={
-   W,H,time:reduced?2:t,grown:orbit,opacity:ease(orbit/.08)*(1-gone),
-   x:mix(home.x,dive?.center||home.x,sink),y:mix(home.y,dive?.line||home.y,sink),
-   scale:mix(zoomed*(1-.04*shown),(dive?.width||side)*.47,sink),
-   tilt:mix(.66+.05*sin(t*.23)+.2*(view.tilt-.81),.13,sink),
-   lean:mix(.12+.05*sin(t*.17)+.16*view.pan,0,sink),yaw:.12*view.pan,
-   anchor:PI*.8,ball:size*.42/zoomed,pin:orbit<1?{x,y,hold:orbit}:null,
+  const sway={tilt:mix(.66+.05*sin(t*.23)+.2*(view.tilt-.81),.13,sink),lean:mix(.12+.05*sin(t*.17)+.16*view.pan,0,sink),yaw:.12*view.pan}
+  const scale=mix(zoomed*(1-.04*shown),(dive?.width||side)*.47,sink)
+  const water=stack.move({t:reduced?2:t,dt,W,H,release,script,home,view:{scale,turn:orient(sway.tilt,sway.lean,sway.yaw)},exit})
+  const {bead}=water,orbit=reduced?1:water.grown
+  const surrounding={ribbons:ribbonLayer,camera:{pan:view.pan,pitch:view.pitch,zoomed:1.09+.23*(view.zoom-1)},economy:economy(),quality:reduced?1:pace.quality}
+  ring.draw({
+   W,H,time:reduced?2:t,grown:orbit,opacity:(reduced?1-ease(release/.7):script!==null?ease(orbit/.08):1)*(1-gone),
+   x:mix(home.x,dive?.center||home.x,sink),y:mix(home.y,dive?.line||home.y,sink),scale,...sway,
+   anchor:water.anchor,cut:water.cut,ball:script!==null?size*.42/zoomed:water.radius/(ring.scene?.seat.scale||scale),
+   pin:orbit<1?script!==null?{x,y,hold:orbit}:{x:bead.x,y:bead.y,hold:orbit}:null,
    lane:[lane[0]*W,lane[1]*W],
-   rest:dive?1e5:upright()&&shown>.5?H*.55:labelTop+(stage?theater.getBoundingClientRect().top:0),
+   rest:orbit<1||dive?1e5:upright()&&shown>.5?H*.55:labelTop+(stage?theater.getBoundingClientRect().top:0),
    project:theater.classList.contains('color-1')?1:theater.classList.contains('color-2')?2:0,
-   frame:$('.live-device')?.getBoundingClientRect(),solid:1-sink,
-   ribbons:ribbonLayer,camera:{pan:view.pan,pitch:view.pitch,zoomed:1.09+.23*(view.zoom-1)},
-   economy:economy(),quality:reduced?1:pace.quality,still:reduced
+   frame:$('.live-device')?.getBoundingClientRect(),solid:1-sink,still:reduced,...surrounding
+  })
+  // The leaf draws its own drop, once this one has reached it.
+  arrived=stack.way>3.8&&(arrived||Math.hypot(bead.x-leaf.x,bead.y-leaf.y)<leaf.radius*1.5)
+  veil=leaf.active?mix(veil,1,decay(26,dt)):0
+  const clarity=(1-handoff)*(1-veil)*(1-ease((dive?.progress||0)/.44))
+  // In front of the page near the projects and the leaf, behind it by the text.
+  const front=stack.way>3.02||stack.way<1.9
+  stack.draw({t:reduced?2:t,W,H,opacity:clarity,seated:ring.scene?.seat,front,hidden:script!==null,...surrounding})
+  if(!ring.water)stillStack(pool)
+  pointer.update({t,ring:ring.scene,view,leaf,strips:stack.strips,opacity:1-handoff,pond:end.top+end.height*.65})
+  // The old drop is left for the opening, and for browsers without WebGL 2.
+  const old=script!==null&&orbit<.14||opening&&clock<5.7
+  if(!old&&(ring.water||orbit>.14||reduced)){
+   if(canvas.style.visibility!=='hidden'){canvas.style.visibility='hidden';canvas.width=canvas.height=1}
+   lastX=undefined
+   return
   }
-  ring.draw(state)
-  if(orbit&&ring.scene){
-   const [dx,dy]=ringAt(state.anchor,ring.scene)
-   x=ring.scene.x+dx;y=ring.scene.y+dy
+  if(!old){
+   x=bead.x;y=bead.y;size=water.radius/.42
+   const soft=clarity*(1-ease(orbit/.14))
+   canvas.style.visibility='visible';canvas.style.opacity=soft
+   canvas.style.zIndex=front?1000:'auto'
+   canvas.classList.remove('lens')
+   if(soft>.001)render({x,y,time:t,fall:0,motion:0,view,radius:water.radius})
+   return
   }
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
-  const follow=decay(orbit>.98||open>.98?40:14+track*75,dt)
-  if(lastX===undefined||reduced){lastX=x;lastY=y}
+  const follow=decay(14,dt)
+  if(lastX===undefined){lastX=x;lastY=y}
   const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
-  const smooth=decay(9,dt)
-  velocityX=mix(velocityX,(nx-lastX)/Math.max(dt,.001),smooth)
-  velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
+  const settle=decay(9,dt)
+  velocityX=mix(velocityX,(nx-lastX)/Math.max(dt,.001),settle)
+  velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),settle)
   lastX=x=nx;lastY=y=ny
-  const speed=Math.hypot(velocityX,velocityY)
-  const bend=(1-ease(orbit*5))*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
-  const motion=Math.atan2(velocityY,velocityX)
-  const poolVisible=visible(pool)
-  if(poolVisible||(!reduced&&open>0))split(t,open,x-g.left,y-g.top,g,parts)
-  const asLens=(leaf.active||Math.max(bend,open,fall)<.00001)&&view.macro<.001
-  pointer.update({x,y,size,t,ring:ring.scene,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
-
-  canvas.style.setProperty('--weight',track)
-  canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
-  canvas.style.visibility=orbit>.14||asLens&&(size<=1||reduced)?'hidden':'visible'
-  // During the split
-  // the group labels sit in front of the refracting water.
-  const above=!wrap&&open<.61&&orbit<.14
-  canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
+  const bend=(1-ease(orbit*5))*ease((clock-5.45)/.8)*(.26+.74*ease(Math.hypot(velocityX,velocityY)/700))
+  const asLens=bend<.00001&&view.macro<.001
+  canvas.style.visibility='visible'
+  canvas.style.zIndex=clock<5.62?9991:1000
   if(asLens){
    if(!canvas.classList.contains('lens')){
     canvas.classList.add('lens')
@@ -555,43 +489,11 @@ function start(){
     canvas.width=1
     canvas.height=1
    }
-   const stretch=1+track*(.33*sin(PI*leaf.flight)-.12)
-   canvas.style.backgroundSize=size+'px '+size*stretch+'px'
-   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size*stretch/2)+'px'
-  }else{
-   canvas.classList.remove('lens')
-  }
-  const opacity=(1-.12*nearText)*(1-handoff)*(1-gone)*(1-ease(orbit/.14))
-  canvas.style.opacity=leaf.active||(reduced&&!poolVisible)?0:opacity
-  if(!asLens&&opacity>.001&&!leaf.active&&(!reduced||poolVisible))render({
-   x,y,time:t,orbit:0,phase:0,fall:bend*(1-.8*fall),split:open,parts,motion,quality:pace.quality,wrap,axes,view,
-   scale:Math.min(W,850),
-   radius:size*.42*(1-ease(open/.55))
-  })
-
- }
- function split(t,open,cx,cy,g,parts){
-  const divide=ease(open/.53)
-  const spacing=Math.min(g.width*.26,235)
-  const lift=Math.min(innerHeight*.095,85)
-  for(let i=0;i<metrics.length;i++){
-   const {node,group,x,y,r}=metrics[i]
-   const f=ease((open-.45-.035*(i%3))/.48)
-   const offset=group-1
-   const hubX=cx+offset*spacing*divide
-   const hubY=cy+lift*divide*(offset===0?-.55:.35)
-   let px=mix(hubX,x,f)+offset*22*sin(PI*f)
-   let py=mix(hubY,y,f)+3.5*sin(t*1.35+i)*f-24*sin(PI*f)
-   const arc=reduced?0:sin(PI*open)**2
-   const depth=1+arc*.21*offset
-   px=cx+(px-cx)*depth
-   py=cy+(py-cy)*(1-.41*arc)+arc*offset*48
-   node.style.transform='translate3d('+(px-x)+'px,'+(py-y)+'px,0) scale('+((.25+.75*f)*depth)+')'
-   node.style.opacity=ease((f-.42)/.52)
-   parts[i*3]=g.left+px
-   parts[i*3+1]=g.top+py
-   parts[i*3+2]=depth*mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
-  }
+   canvas.style.backgroundSize=size+'px '+size+'px'
+   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size/2)+'px'
+  }else canvas.classList.remove('lens')
+  canvas.style.opacity=1-ease(orbit/.14)
+  if(!asLens)render({x,y,time:t,fall:bend,motion:Math.atan2(velocityY,velocityX),quality:pace.quality,view,radius:size*.42})
  }
  // The class is shared with the stylesheets and the compiled app, which can
  // also set it. Fetch the full artwork before giving up the still version.
@@ -635,6 +537,7 @@ function start(){
   }
   addEventListener('scroll',schedule,{passive:true})
   addEventListener('resize',schedule)
+  stack.onchange(schedule)
   ring.loaded.then(schedule)
   document.addEventListener('visibilitychange',schedule)
  }

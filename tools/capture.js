@@ -27,8 +27,8 @@ const stops=[
  ['project-2','.film',-1.8,.8],
  ['project-3','.film',-2.7,.8],
  ['about','#about',.15,.8],
- ['stack-split','.poolGrid',.55,.7],
- ['stack','.poolGrid',.2,.8],
+ ['stack-lands','.flow-stage',.22,1.4],
+ ['stack','.flow-stage',.16,2.6],
  ['leaf-1','#experience .leaf@0',.3,.8],
  ['leaf-2','#experience .leaf@1',.25,.8],
  ['drop-falls','footer',.12,.5],
@@ -105,7 +105,7 @@ async function capture(base,device,out){
  const advance=s=>page.evaluate(s=>advance(s),s)
  // Opening, then let it finish by itself.
  await advance(1.5);if(!reduced&&!query)await shot('00-intro')
- await page.waitForFunction(()=>document.querySelector('.poolGrid')||(advance(.05),false),null,{timeout:20000,polling:200})
+ await page.waitForFunction(()=>document.querySelector('.flow-stage')||(advance(.05),false),null,{timeout:20000,polling:200})
  await page.evaluate(()=>advanceTo(7.2));if(!reduced&&!query)await shot('01-forming')
  await advance(1.6)
  await page.waitForTimeout(900);await page.waitForLoadState('networkidle')
@@ -152,7 +152,8 @@ async function difference(browser,a,b){
   console.log(name.padEnd(28),'mean',r.mean.toFixed(2),' changed',r.changed.toFixed(2)+'%')
  }
 }
-;(async()=>{
+module.exports={fakePage,serve,launch,sizes}
+if(require.main===module)(async()=>{
   if(compare){
    const browser=await chromium.launch()
    try{return await difference(browser,args[0],args[1])}finally{await browser.close()}
