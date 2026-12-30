@@ -74,6 +74,9 @@ predate the ribbon and colour decisions.
 - [x] **5. Intro and projects.** Rain drop bursts and its splash curls into the
   ring. Calmer camera (about 60% less), no 360 degree device spin between
   projects, device tint and shadow that match the scene.
+- [ ] **Contact** (added by the owner, build between steps 5 and 6). Ripple-shaped
+  scene change, camera glide, and a drop that leaps back and becomes the contact
+  form. See "Contact section" below.
 - [ ] **6. Polish.** Phone pass, lite, reduced motion and fallback pass, asset
   size (`rain.webp`, `deck.glb`, `veins.webp`), pre-blurred background, baked
   leaf shadow, full scroll check both ways, updated `RAIN.md`. List unused files
@@ -107,6 +110,61 @@ rendered by `render-stack.js`.
   Redis, PostgreSQL, JavaScript, TanStack Query, MapLibre. Until the owner says
   which project used them, show them as a quiet row of small drops labelled as
   tools, with no claim about a project. Do not drop any and do not invent links.
+
+## Contact section (approved by the owner)
+
+Stills: `contact-ripple.webp` (scene change, "copy exactly how this is made"),
+`contact-sequence.webp` (drop to form), `contact-splash.webp` (splash close-up),
+`contact-form.webp`, `contact-form-phone.webp`. They replace `contact.webp`.
+Source: `prototype/contact/demo.html`, rendered by `prototype/contact/render.js`.
+The owner has seen all of it. The splash was redrawn after "too unnatural": do not
+go back to even spikes, neon colour or a flat cut-out look.
+
+**Scene change.** Replaces the CSS ellipse mask in `ink.js` `contactWave`. The new
+scene opens inside the ripple where the drop landed and spreads ring by ring with
+the ripple's wavy edge and refraction. It starts at the impact, not 0.75 s later.
+Only when the ripple has covered the screen does the camera glide in and settle.
+The final scene keeps the forest blended in at both sides.
+
+**Drop to form.** Splash, rebound column throws a drop up, drop leaps out during the
+glide, splats into a wobbly sheet, water pulls back from the fields, form is ready.
+The splash and rebound are too heavy to march live. Render them ahead as a short
+clip with transparency and refraction data, or an equally cheap method, and state
+its size. Ripple, camera and form run live. Everything survives reverse scrolling,
+fast jumps, nav links and resize, and a visitor who jumps straight to contact gets
+a usable form without waiting for the animation.
+
+**Form.** A sheet of water with a thick rounded edge, bubbles and flowing colour.
+Each field is a dry patch the water does not cross, like the edge of a spill, with a
+few beads left on it, never under the text. The focused field glows and the water
+draws back a little. Send is a heavy green drop hanging from the lower edge.
+- Real `<form>`, `<label>`, `<input>`, `<textarea>` over the water, with autocomplete
+  attributes, visible focus, 16 px or larger field text on phones, and readable
+  contrast. The canvas is decoration only. No WebGL2: a plain styled form.
+- In the still "Message" touches the edge of its field. Give labels clear room.
+- Typing must stay responsive. The sheet may drop its resolution and frame rate,
+  and must stop when off screen. The phone keyboard must not restart the scene.
+- Title "Let's talk", line "Send it straight from here, or find me on:", then drops
+  with visible names: Copy email, Call, LinkedIn, GitHub, Facebook. Coloured drop,
+  white icon. There is no "Email me" button. Keep all existing link targets.
+- Phone: title, links, then form.
+
+**Sending.** Web3Forms, chosen by the owner. The access key is public by design.
+- `<form action="https://api.web3forms.com/submit" method="POST">` with hidden
+  `access_key` = `97301cac-1fa3-4ef3-8e44-830609b17a3c`, fields `name`, `email`,
+  `message` (all required), a hidden `subject`, and the hidden `botcheck` checkbox.
+  It must work as a plain POST when JavaScript fails.
+- With JavaScript, send JSON by `fetch` with `Accept: application/json` and stay on
+  the page. Success is HTTP 200 with `success: true`. Handle 400, 429, 500, offline
+  and a timeout. Block double sends. Announce results with `aria-live`.
+- Sending: the water floods the fields, the card curls into a drop and shoots off,
+  then "Message sent" with a way to write another. Show this only after a real
+  success. On failure the form stays, keeps the text, says what went wrong and points
+  to the other contact options. With reduced motion, only the text changes.
+- Spam: the service filters on its side. Add `botcheck` and ignore sends within two
+  seconds of load. No captcha for now.
+- **Test with a mocked endpoint only.** Real submissions email the owner, and one
+  real test needs their approval. Cloud sessions get 403 from the API host anyway.
 
 ## Log
 
