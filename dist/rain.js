@@ -1,13 +1,14 @@
-import {contactWave} from './ink.js?v=8'
-import {ribbons} from './ribbons.js?v=5'
+import {contactWave} from './ink.js?v=9'
+import {makeContact} from './contact.js?v=1'
+import {ribbons} from './ribbons.js?v=6'
 import {heroWater,orient,stillWater} from './hero.js?v=4'
 import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=3'
 import {wetButtons} from './buttons.js?v=3'
-import {camera,frameForest,projectView} from './camera.js?v=4'
-import {pointerWater} from './pointer.js?v=7'
+import {camera,frameForest,projectView} from './camera.js?v=5'
+import {pointerWater} from './pointer.js?v=8'
 import {makeLeaf} from './canopy.js?v=7'
-import {makeDescent} from './descent.js?v=1'
-import {makePond,pondDepth,pondLine} from './pond.js?v=6'
+import {makeDescent} from './descent.js?v=2'
+import {makePond,pondDepth,pondLine} from './pond.js?v=7'
 import {makeIntro,rain} from './intro.js?v=1'
 import {stand} from './stand.js?v=1'
 import {GRAVITY,decay,pace} from './motion.js?v=1'
@@ -122,7 +123,7 @@ function start(){
   const wave=contactWave(footer,true)
   const resize=new ResizeObserver(()=>{
    currents({pan:0},0,0,1)
-   wave(0,.7,1)
+   wave.plain(0,.7,1)
   })
   resize.observe(footer)
   nature.style.setProperty('--forest',1)
@@ -148,6 +149,7 @@ function start(){
  const waveScene=contactWave(footer,reduced)
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
+ const contact=makeContact({footer,wave:waveScene,sea,reduced})
  let simulate=null
  // Use the same forest plate for software rendering and GPU reflections.
  function backup(){
@@ -181,8 +183,10 @@ function start(){
   }
  }
  const nearby=new IntersectionObserver(entries=>{
-  if(!entries.some(e=>e.isIntersecting)||reduced)return
+  if(!entries.some(e=>e.isIntersecting))return
   nearby.disconnect()
+  contact.prepare()
+  if(reduced)return
   try{simulate=makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
   sea.addEventListener('webglcontextlost',backup,{once:true})
@@ -190,8 +194,10 @@ function start(){
  nearby.observe(footer)
  // The pond is drawn while it can be seen, until the last scene covers it.
  function ocean(t,end,drop){
-  if(end.top>innerHeight||reduced||!simulate||drop.spread===1)return
-  simulate(t,drop.age,{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)})
+  if(end.top>innerHeight||reduced||!simulate||(contact.live?contact.covered:drop.spread===1))return
+  const lead=contact.lead
+  // Its first ripple runs just ahead of the scene that opens inside.
+  simulate(t,drop.age,lead===null?{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)}:{power:drop.power,glow:.6*Math.min(1,lead*8),lead:lead*pondDepth(innerWidth/end.height)*1.04,splash:0})
  }
  let smoothScroll=scrollY,dt=1/60
  // One screen-space anchor drives the drop and the sea impact.
@@ -224,26 +230,19 @@ function start(){
   const leaf=passed(H,lag)
   // The drop beyond the stack: leaf, leaf, pond.
   const drop=descent.step({W,H,called:stack.called,from:stack.bead||{x:0,y:-99,r:20},home:{x:stack.lane,y:H*.42,r:stack.laneR},
-   pool:{top:end.top,height:end.height,hit:{x:W/2,y:end.top+impact*end.height,r:.072*end.height/depth}},kick:pointer.kick,quality:pace.quality},t,dt)
-  const age=drop.age
+   pool:{top:end.top,height:end.height,hit:{x:W/2,y:end.top+impact*end.height,r:.072*end.height/depth}},kick:pointer.kick,quality:pace.quality,hold:contact.hold,skip:contact.skip},t,dt)
   ocean(t,end,drop)
-  if(end.top<H)waveScene(t,impact,drop.spread)
+  contact.step({t,dt,H,end,impact,sunk:drop.sunk,age:drop.age,power:drop.power,want:drop.wanted,economy:economy(),quality:reduced?1:pace.quality})
+  if(end.top<H&&!contact.live)waveScene.plain(t,impact,drop.spread)
   // Everything behind the opening is ready before the burst uncovers it.
   const opening=intro&&!intro.over
   const side=stage?.width||W*.6
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
-  const view=camera(opening?intro.settled:1,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
+  const view=camera(opening?intro.settled:1,release,path,enter,leave,leaf.arrival,leaf.flight,coast,reduced)
   chapterView(view,t,opening?0:stack.grown,open,dt)
     frameForest(nature,view);frameForest(foliage,view)
   foliage.style.opacity=.85*ribbonLayer.style.opacity
   currents(view,t,smoothScroll,(1-leave)*(1-.25*open))
-  if(!reduced && end.top<H){
-   const pivot=impact
-   for(const node of [sea,$('#pond-ripples')])if(node){
-    node.style.transformOrigin='50% '+(pivot*100)+'%'
-    node.style.transform='scale('+view.pond+')'
-   }
-  }
   nature.style.setProperty('--forest',1)
   // Beside the heading until descent.js takes it on.
   const exit=drop.own?drop:{x:stack.lane,y:H*.42,r:stack.laneR,follow:14}
@@ -283,7 +282,7 @@ function start(){
   const front=water.falling?water.falling.front:drop.own?drop.front:stack.way>3.02||stack.way<1.9
   stack.draw({t:reduced?2:t,W,H,opacity:clarity,seated:ring.perch,front,leaves:blades.filter(b=>b.canvas&&b.rect.bottom>0&&b.rect.top<H),...surrounding,...(water.falling&&{ribbons:null})})
   if(!ring.water)stillStack(pool)
-  pointer.update({t,ring:ring.scene,view,leaf:drop,strips:drop.shown?stack.strips:[],opacity:clarity,pond:end.top+end.height*(impact-.06)})
+  pointer.update({t,ring:ring.scene,view,leaf:drop,...(contact.live&&contact.covered?{...contact.touch(end.top),pond:1e5}:{strips:drop.shown?stack.strips:[],pond:end.top+end.height*(impact-.06)}),opacity:clarity})
   // Browsers without WebGL 2 get a picture of the drop.
   if(ring.water||orbit>.14||reduced){
    if(canvas.style.visibility!=='hidden'){canvas.style.visibility='hidden';canvas.width=canvas.height=1}
@@ -313,7 +312,7 @@ function start(){
   }
   const t=reduced?0:now/1000
   smoothScroll=mix(smoothScroll,scrollY,reduced?1:decay(12,dt))
-  if(!reduced&&visible(footer)&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
+  if(!reduced&&visible(footer)&&!contact.covered&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
   else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
  }
@@ -328,11 +327,22 @@ function start(){
   addEventListener('scroll',schedule,{passive:true})
   addEventListener('resize',schedule)
   stack.onchange(schedule)
+  contact.onchange(schedule)
   ring.loaded.then(schedule)
   document.addEventListener('visibilitychange',schedule)
  }
 }
 function ready(){
- if($('.skills'))start()
+ if($('.skills')){start();land()}
  else if(performance.now()<30000)requestAnimationFrame(ready)
+}
+// The browser looks for the #section of the address before the app has drawn it.
+function land(){
+ const target=location.hash.length>1&&document.getElementById(location.hash.slice(1))
+ if(!target||scrollY)return
+ let moved=false
+ for(const kind of ['wheel','touchstart','keydown','pointerdown'])addEventListener(kind,()=>{moved=true},{once:true,passive:true})
+ const go=()=>{if(!moved)target.scrollIntoView({behavior:'instant'})}
+ go()
+ document.fonts.ready.then(go)
 }

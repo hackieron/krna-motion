@@ -8,7 +8,7 @@ export const pondLine=depth=>.395+.942/depth
 // World space uses X for the shoreline and Z for distance from the camera.
 const shared=`
 precision highp float;
-uniform float clock, age, aspect, size, reach, power, glow;
+uniform float clock, age, aspect, size, reach, power, glow, lead, splash;
 uniform sampler2D sheet, sky;
 const float horizon=.395;
 #define center vec2(0.,reach)
@@ -34,7 +34,7 @@ float ring(float r,float late,float k,float speed){
 float impact(vec2 q){
  if(age<0.||age>6.)return 0.;
  q/=big;float r=length(q);
- if(r>age*1.25+.6)return 0.;
+ if(r>max(age*1.25,lead)+.6)return 0.;
  float a=atan(q.y,q.x);
  // The dent, then a smooth crown that leans outward with a gently scalloped lip.
  float dent=-.085*exp(-sq((age-.10)/.085)-sq(r/.12));
@@ -44,7 +44,11 @@ float impact(vec2 q){
  // The water that closes the dent rises once as a rounded swell.
  float swell=thrown(1.22,age-.27),core=.088+.05*smoothstep(.4,.65,age);
  float jet=swell*exp(-sq(r/core))+.22*swell*exp(-sq(r/.17));
- float waves=.030*ring(r,.05,27.,.80)+.022*ring(r,.78,23.,.72)+.010*ring(r,1.5,21.,.66);
+ // With contact.js the first train carries the edge of the scene that opens in it,
+ // and the crown and the column are drawn there.
+ dent*=mix(1.6,1.,splash);crown*=splash;jet*=splash;
+ float first=lead>0.?sin((r-lead)*27.)*exp(-sq((r-lead+.04)/(.13+.10*lead))-age*.5)*smoothstep(0.,.25,age)/sqrt(1.+3.2*r):ring(r,.05,27.,.80);
+ float waves=.030*first+.022*ring(r,.78,23.,.72)+.010*ring(r,1.5,21.,.66);
  return big*power*(dent+crown+jet+waves);
 }
 `
@@ -98,7 +102,7 @@ void main(){
              +.067*(texture(sheet,p.yx*2.31+.116*clock).bg-.502));
  slope+=fade*.52*(rainfall(p*1.36)+rainfall(p*2.2+5.5));
  vec2 q=p-center;
- if(age>=0.&&age<6.&&length(q)<(age*1.25+.6)*big){
+ if(age>=0.&&age<6.&&length(q)<(max(age*1.25,lead)+.6)*big){
   vec2 e=vec2(.006,0.);
   slope+=83.3*vec2(impact(q+e)-impact(q-e),impact(q+e.yx)-impact(q-e.yx));
  }
@@ -231,7 +235,7 @@ export function makePond(canvas){
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.BLEND)
  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
- return (t,age,{power=1,glow=0}={})=>{
+ return (t,age,{power=1,glow=0,lead=0,splash=1}={})=>{
   if(loaded!==2||gl.isContextLost())return false
   const aspect=canvas.clientWidth/canvas.clientHeight
   const h=Math.min(1080,Math.round(canvas.clientHeight*Math.min(1.35,devicePixelRatio)),Math.round(Math.sqrt((document.documentElement.classList.contains("economy")?280000:mobile?460000:1120000)/aspect)))
@@ -240,10 +244,10 @@ export function makePond(canvas){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   for(const [p,at] of passes){
    gl.useProgram(p)
-   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age,reach:pondDepth(aspect),power,glow}))gl.uniform1f(at(k),v)
+   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age,reach:pondDepth(aspect),power,glow,lead,splash}))gl.uniform1f(at(k),v)
    gl.uniform1i(at('sky'),1)
    if(p===mesh)gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
-   else if(age>0&&age<1.2)gl.drawArrays(gl.POINTS,0,power>.9?91:27)
+   else if(age>0&&age<1.2&&splash)gl.drawArrays(gl.POINTS,0,power>.9?91:27)
   }
   return true
  }

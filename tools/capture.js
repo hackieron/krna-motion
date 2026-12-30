@@ -56,10 +56,11 @@ function fakePage(){
  }
  // Several animation steps share one browser paint, which is the slow part.
  window.advance=async seconds=>{
-  const count=Math.max(2,Math.round(seconds*60))
+  // Layers that draw every third frame need more than the last two.
+  const count=Math.max(2,Math.round(seconds*60)),late=window.lateFrames||2
   for(let i=0;i<count;){
    await new Promise(real)
-   do{skip=animated&&i<count-2;step();i++}while(i<count-2&&i%12)
+   do{skip=animated&&i<count-late;step();i++}while(i<count-late&&i%12)
   }
   // CSS animation runs on the browser clock, so pin it to the fake one.
   for(const a of document.getAnimations()){
@@ -70,7 +71,7 @@ function fakePage(){
  const P=WebGL2RenderingContext.prototype
  for(const name of ['drawArrays','drawElements','drawArraysInstanced']){
   const draw=P[name]
-  P[name]=function(...a){if(!skip||!this.canvas.matches?.('#far-water,#water-body,#impact,.leaf canvas'))draw.apply(this,a)}
+  P[name]=function(...a){if(!skip||!this.canvas.matches?.('#far-water,#water-body,#impact,.leaf canvas,#contact-water'))draw.apply(this,a)}
  }
  const pen=CanvasRenderingContext2D.prototype,stroke=pen.stroke
  pen.stroke=function(...a){if(!skip||!this.canvas.matches('#downpour,#showers'))stroke.apply(this,a)}

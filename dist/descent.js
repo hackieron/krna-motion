@@ -89,6 +89,11 @@ export function makeDescent(leaves,reduced){
     leaf.step({t,dt,weight:load[i],u:on?u:1,kick:s.kick(leaf.rect,t)})
    })
    want=choose(s,tall)
+   // After a jump nobody waits for a fall, and the pond keeps the drop while the
+   // form is still made of it.
+   if(s.skip&&want===3&&mode!=='sunk'){mode='sunk';stop=3;flight=null;impact=-99;P={...s.pool.hit}}
+   const asked=want
+   if(s.hold&&mode==='sunk')want=3
    const stops=tall?order:order.filter(k=>k%1===0)
    if(mode==='free'){P={x:s.from.x,y:s.from.y};r=s.from.r;stop=0}
    const away=y=>y<-1.5*r||y>H+1.5*r
@@ -170,10 +175,10 @@ export function makeDescent(leaves,reduced){
    if(mode==='lane')angle=atan2(V.y,V.x)
    film.forEach((f,i)=>{if(mode!=='leaf'||stop!==i+1)f.wet*=1-decay(.55,dt)})
    const age=mode==='air'&&stop===3?flight.time-flight.T:t-impact
-   // The pond shows itself first, then its ripples open the last scene.
-   const reveal=mode==='sunk'&&age>.75
+   // Only used where contact.js cannot draw the last scene.
+   const reveal=mode==='sunk'
    bloom=max(0,min(1,bloom+dt*(reveal?1/2.1:-1/.7)))
-   return this.finish(s,{age:age<6?age:-5,spread:bloom*bloom*(3-2*bloom)*smooth(tall?.27:.36,tall?.08:.17,s.pool.top/H)})
+   return this.finish(s,{age:age<6?age:-5,wanted:asked,sunk:mode==='sunk',spread:bloom*bloom*(3-2*bloom)*smooth(tall?.27:.36,tall?.08:.17,s.pool.top/H)})
   },
   // Text has the right of way: where phones have copy, the drop passes behind the
   // page. It is in front near the leaves, and over the pond, which is opaque.

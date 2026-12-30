@@ -4,14 +4,13 @@ const {sin,PI}=Math
 const clamp=x=>Math.max(0,Math.min(1,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
 const pulse=x=>sin(PI*clamp(x))**2
-export function camera(settled,release,path,enter,leave,arrival,flight,coast,age,reduced){
- if(reduced)return {yaw:0,pitch:0,zoom:1,bank:-.16,tilt:.81,pan:0,pond:1}
+export function camera(settled,release,path,enter,leave,arrival,flight,coast,reduced){
+ if(reduced)return {yaw:0,pitch:0,zoom:1,bank:-.16,tilt:.81,pan:0}
  const a=1-settled,b=pulse(release),c=pulse(path),d=pulse(enter),e=pulse(leave),f=pulse(arrival),g=pulse(flight),h=pulse(coast)
  const yaw=-.37*b+.94*c-.54*d+.75*e-.74*f+1.65*g-.8*h
  const pitch=.30*b-.34*c+1.13*d-.71*e+.51*f-.61*g+.88*h
  const zoom=1+.30*a+.13*b+.29*c+.52*d+.39*e+.42*f+.86*g+.47*h
- const pond=1+.18*ease((age+.82)/.82)*(1-ease(age/1.38))
- return {yaw,pitch,zoom,pond,pan:sin(yaw),bank:-.16+.27*sin(yaw),tilt:.81+.07*b}
+ return {yaw,pitch,zoom,pan:sin(yaw),bank:-.16+.27*sin(yaw),tilt:.81+.07*b}
 }
 export function frameForest(node,view){
  const {pan,pitch,zoom}=view

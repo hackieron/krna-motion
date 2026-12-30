@@ -74,7 +74,7 @@ predate the ribbon and colour decisions.
 - [x] **5. Intro and projects.** Rain drop bursts and its splash curls into the
   ring. Calmer camera (about 60% less), no 360 degree device spin between
   projects, device tint and shadow that match the scene.
-- [ ] **Contact** (added by the owner, build between steps 5 and 6). Ripple-shaped
+- [x] **Contact** (added by the owner, build between steps 5 and 6). Ripple-shaped
   scene change, camera glide, and a drop that leaps back and becomes the contact
   form. See "Contact section" below.
 - [ ] **6. Polish.** Phone pass, lite, reduced motion and fallback pass, asset
@@ -378,3 +378,47 @@ next step needs, what is untested.
 - Open: the small floating screens still cover a corner of the devices, as before.
 - Untested: any real GPU, phone or high refresh display, Safari, Firefox, and how
   the first use of the flow shader behaves while the drop gathers.
+
+### Contact
+
+- `dist/form.js` (new): the form as plain HTML, sending, validation and every result.
+  The form itself is written in `index.html`, where it works as a plain POST without
+  JavaScript. The module moves that same element into the section, so typed text stays.
+  It knows nothing about the water and reports through `letter` events.
+- `dist/contact.js` (new): what happens when. Two clocks: `open` for the ripple and the
+  camera, which runs backwards when the visitor leaves, and one for the water of the form.
+  `dist/spill.js` (new): the drawing, in one WebGL context.
+- **No clip was needed for the splash.** Crown, threads, column and drop are thin meshes
+  that use the shapes and the shading of the drawings, so there is nothing to download
+  (0 KB) and it runs at any frame rate. About 90,000 vertices on desktop and 38,000 on
+  phones, for 1.5 s. The splash falls a little faster than GRAVITY, as drawn.
+- Times after the impact: ripple from 0, drop leaves the column at 0.83 s, page covered
+  at about 1.5 s, camera 1.2 to 3 s, splat at about 1.5 s, form ready at about 2.6 s.
+- `#contact` links, a jump down the page, or focusing anything in the section skip the
+  show: the form is there at once and the water arrives around it.
+- While the pond shows, the text of the section waits (`waiting`). If the drop does not
+  come within 2.6 s, the section opens by itself.
+- `descent.js` keeps the drop in the pond until the form has gone back into it (`hold`)
+  and takes it there without a fall after a jump (`skip`). `pond.js` leaves crown and
+  column to `spill.js` (`splash`) and its first ripple carries the edge (`lead`). It
+  still draws its own splash where contact.js cannot run. The pond no longer zooms at
+  the impact: the camera moves after the ripple, as the owner asked.
+- `ink.js` still draws the ribbons. Its floor and its mask are only for browsers without
+  WebGL 2 and lite, which get a styled form without water.
+- An address with a `#section` now really goes there. It never did, because the app is
+  drawn after the browser has looked for it. This holds for all sections.
+- Differs from the drawings: "Message" has clear room, icons and labels sit on slightly
+  darker water, error texts and notes have a dark backing, the header covers the top of
+  the page, and phones keep "Back to top" and say "Copy email".
+- Relative cost of a whole frame on the software renderer, hero = 1. Phone: pond 1.43,
+  splash 1.57, ripple over everything 1.63, splat and camera 0.59, form at rest 0.34.
+  Desktop: 1.64, 1.57, 1.69, 0.65, 0.40. The pond is most of it until the page is covered,
+  then it stops. At rest the picture is drawn about 30 times a second, about 20 while
+  someone types, not at all off screen. Canvas: at most 0.98 million pixels on phones,
+  2.2 on desktop, 0.52 in economy. The shape of the water is half of that each way.
+- Checks: `node tools/contact.js OUT TEST [phone]`, see its header. The service is always
+  mocked. No real submission was made: the key, the delivery and the spam filter are
+  untested, and one real test needs the owner's approval.
+- Untested: any real GPU or phone, a real on-screen keyboard, autofill, Safari, Firefox, a
+  screen reader, and whether the first use of the new shaders causes a hitch.
+- Unused by the site, in addition to the list in step 5: nothing new.
