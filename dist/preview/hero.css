@@ -1,0 +1,39 @@
+/* Forest and ribbons as one scene: forest, light cast on it, ribbons, near leaves. */
+#nature{filter:blur(4px) brightness(.58) saturate(.85)}
+#ribbon-light{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:color-dodge}
+#ribbons{filter:none}
+#foliage{position:fixed;inset:-24px;pointer-events:none;background:url(woodland.webp) center 27%/cover;filter:brightness(.6) saturate(.85) blur(1px);
+ mask-image:radial-gradient(ellipse 24% 62% at 0% 55%,#000 30%,transparent),radial-gradient(ellipse 20% 58% at 101% 45%,#000 25%,transparent);opacity:0}
+:root.economy #ribbon-light{display:none}
+
+/* The device stands in the water, without the glass card. */
+#root .focus-project .tumbler,#root .theater .orbit{display:none}
+#root .orbit-intro{-webkit-mask-image:none;mask-image:none}
+#far-water,#near-water{position:fixed;inset:auto;left:0;top:0;width:auto;height:auto;pointer-events:none;filter:none;visibility:hidden;will-change:transform}
+#near-water{z-index:2}
+/* Text stays above the near side of the ring. */
+#root .theater .frame{z-index:4}
+.still-water{position:fixed;left:0;top:0;height:auto;max-width:none;pointer-events:none}
+.theater>.still-water{z-index:2}
+:root.lite .still-water{position:absolute}
+
+/* Project label beside the arrows. It is part of the button that opens it. */
+#root .focus-project .caption{
+ left:var(--label-x,0);top:var(--label-y,0);right:auto;bottom:auto;transform:translate(-100%,-50%);
+ gap:8px;font-size:17px;font-weight:430;letter-spacing:0;line-height:1.2;white-space:nowrap;padding:14px 8px;animation:none
+}
+#root .focus-project .caption small{display:none}
+#root .focus-project .caption .round{all:unset;display:grid;place-items:center;width:15px;height:15px}
+#root .focus-project .caption svg{width:15px;height:15px}
+#root .focus-project:is(:hover,:focus-visible) .caption{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:1px}
+@media(max-width:760px) and (orientation:portrait){#root .focus-project .caption{transform:translate(-50%,-100%);font-size:15px;padding:12px}}
+body:has(dialog[open],.viewer) :is(#far-water,#near-water){display:none}
+
+/* The device floats, its button and label do not. */
+#root .theater .focus-project{animation:none}
+#root .theater .live-device{animation:float 6.6s ease-in-out infinite}
+@keyframes float{50%{translate:0 -1.6%;rotate:-.6deg}}
+@media(prefers-reduced-motion:reduce){#root .theater .live-device{animation:none}}
+/* The button lies in the plane of its wrapper, which must not catch the taps. */
+#root .theater .gyro{pointer-events:none}
+#root .theater .focus-project{pointer-events:auto;transform:translateZ(1px)}

@@ -1,0 +1,190 @@
+@font-face{font-family:Soft;src:url(soft.woff2);font-weight:300 700;font-display:swap}
+html:root{--bg:#031214;--dim:#c2d6d8;--ice:#ace5ef;font-family:Soft,Inter,sans-serif}
+body #root :is(h1,h2,h3,.line,.line span,.role,.lead,.giant,.job button,.story h2 b){font-family:Soft,sans-serif!important;font-weight:300!important}
+body #root :is(h1,h2,.giant){text-transform:uppercase;letter-spacing:-.06em}
+body #root h1{font-size:min(6.55vw,12vh,124px);line-height:1.04}
+body #root :is(.dot,h2 span,.job small){color:#beeff1}
+body #root :is(p,li,small,.tags span,a,button){font-family:Soft,sans-serif;font-weight:430}
+body #root :is(.thread,.portal,.orbit,.bead,.aura,.bloom,.mist,.starfield,.light-wrap,.skills,.conveyor,.crystal:before,#experience:before,.job:before){display:none}
+body #root .theater{--glow:90,189,205;--alt:164,238,245;--spectrum:0deg}
+body #root .color-1{--glow:50,190,153;--alt:144,255,216}
+body #root .color-2{--glow:213,147,63;--alt:255,221,162}
+body #root .crystal{background:linear-gradient(125deg,#e5ffff38,#11292d73 56%,#bcf6ff38);box-shadow:inset 0 1px 4px white,inset 0 -4px 14px #bdfaff66,0 5px 1px #83bfd055,0 24px 60px #011a1b88}
+body #root :is(.backdrop,.lower,#home.film){background:transparent}
+body #root{isolation:isolate}
+#nature,#opening,#showers{position:fixed;inset:0;pointer-events:none}
+#nature,#opening{background:center/cover url(weather0.webp)}
+#nature{filter:blur(9px) brightness(.47);inset:-24px}
+#nature:after,#opening:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#001216c9,transparent),linear-gradient(transparent 55%,#00151ae0)}
+#opening{z-index:9990;pointer-events:auto;overflow:hidden;animation:focusIn 5s both}
+#opening:after{opacity:.35}
+#opening img,#opening canvas{position:absolute;z-index:2;pointer-events:none}
+#opening img{width:min(78vw,83vh);top:50%;left:50%;animation:approach 5s both}
+#opening button{position:absolute;right:5%;bottom:6%;z-index:4;background:#05181988;border:1px solid #fff6;border-radius:50px;color:white;padding:12px 22px;font:400 14px Soft}
+@keyframes focusIn{0%,76%{opacity:1}100%{opacity:0}}
+@keyframes approach{
+0%{transform:translate(-50%,-84%) scale(.008)}
+17%{transform:translate(-50%,-56%) scale(.065)}
+54%{transform:translate(-50%,-50%) scale(2.45)}
+73%{transform:translate(-50%,-50%) scale(.97)}
+100%{transform:translate(-21%,-60%) scale(.22)}}
+.current{position:absolute;inset:-23%;width:146%;height:146%;pointer-events:none}
+#root .signet{animation:none;filter:brightness(1.4);background:none}
+#root .lower{overflow:clip}
+#pool{position:relative;text-align:center;padding:7vh 0}
+#pool h2{font-size:clamp(38px,6vw,98px)}
+.poolGrid{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:32px 0;margin:6vh auto;width:min(96%,1200px)}
+.pearl{display:grid;place-items:center;font-size:clamp(12px,1vw,16px);gap:6px;position:relative}
+.pearl i{display:grid;place-items:center;width:clamp(72px,9vw,134px);aspect-ratio:1;background:linear-gradient(#00191c50,#00191c50),url(rain.webp?v=2) center/contain;clip-path:ellipse(43% 44%);transition:scale .4s}
+.pearl img{width:31%;filter:invert(1) drop-shadow(0 2px 4px black)}
+.pearl:hover i{scale:1.15}
+.pearl:hover:before,.pearl:hover:after{content:"";position:absolute;top:32%;width:74%;height:38%;border-radius:50%;border:1px solid #bfedff;animation:ripple 1.8s infinite;pointer-events:none}
+.pearl:hover:after{animation-delay:.8s}
+@keyframes ripple{to{transform:scale(2);opacity:0}}
+#bridge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#root #experience{padding-block:15vh;perspective:1400px}
+#fall{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#root .lower .job{width:78%;margin:8vh auto;background:linear-gradient(130deg,#adcbd32e,#04171be0 52%,#83cbc630);border:1px solid #ddffff80;box-shadow:inset 0 1px 4px #d1fcff66,0 20px 56px #00111699;backdrop-filter:blur(16px)}
+#root .job button{font-size:clamp(20px,2vw,36px)}
+#root .job-detail>div{padding-left:0;padding-right:0}
+#root footer{min-height:98svh;display:grid;align-items:center;background:linear-gradient(#031217,transparent 32%,#03141722),url(weather1.webp) center/cover}
+#root footer:before{background:linear-gradient(#03141799,#0114195e 65%,#011116cc)}
+#impact{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(max-width:760px){
+body #root h1{font-size:min(13vw,76px)}
+.poolGrid{grid-template-columns:repeat(3,1fr);gap:20px 0}
+#root .lower .job{width:95%}
+#root footer h2{font-size:13vw}
+}
+#opening:after{backdrop-filter:blur(var(--blur,0px));opacity:1;background:#03151630}
+#opening canvas{width:100%;height:100%}
+#showers{width:100%;height:100%}
+#fall{z-index:1}
+#root .lower .job:focus-within{z-index:3!important}
+@media(prefers-reduced-motion:reduce){.pearl i{background-image:url(still.webp?v=2)}.pearl:hover:before,.pearl:hover:after{animation:none}}
+#root .crystal:before,#root #experience:before,#root .lower .job:before{display:none}
+#root .crystal:after{background:radial-gradient(ellipse at bottom left,rgba(var(--glow),.5),transparent 72%);transition:background 1s}
+#root .welcome .line:last-child span{animation:none;color:#c2e7ec}
+#root footer h2 a{font-weight:300}
+#root .art:before{filter:grayscale(1)}
+#root .lower .job:not(.expanded){background:linear-gradient(140deg,#b6edf444,#0c282bba 55%,#b6edf433)}
+#root .lower .job.expanded{transform:translateZ(1px)!important;z-index:3!important}
+#root .lower .job{transition:background .35s,transform .15s}
+#root #experience{padding-bottom:30vh}
+#opening:after{z-index:1}
+#opening img{filter:drop-shadow(0 0 7px #daffff66)}
+#opening img,.pearl i,#bridge,#impact,#root .signet{filter:saturate(.22) brightness(1.16)}
+#root .crystal,#root .current,#root #fall{filter:saturate(.18)}
+#root .crystal:after{background:radial-gradient(ellipse at bottom left,rgba(var(--glow),.2),transparent 68%)}
+#root .lower .job:is(.expanded,:not(.expanded)){
+ background:linear-gradient(124deg,#fff2,#0b11146b 50%,#ffffff12);
+ border-color:#ffffff70;
+ backdrop-filter:blur(10px) saturate(.38);
+ box-shadow:inset 0 1px 2px #fff8,inset 0 -1px 3px #fff4,0 16px 44px #0004
+}
+#root .lower .job.expanded{background-color:#050b0e99}
+#root .lower .job small{color:#dde5e7}
+#root .glint{background:linear-gradient(0deg,#060b0ed9,transparent 40%)}
+#root .pearl i{background-color:transparent;background-image:url(rain.webp?v=2)}
+@media(prefers-reduced-motion:reduce){#root .pearl i{background-image:url(still.webp?v=2)}}
+#root .current,#root #fall{filter:none}
+#root .pearl i{background-position:center;background-size:contain;background-repeat:no-repeat;clip-path:none}
+#root .pearl i{position:relative}
+body #root .lower:not(:has(#pool)) .skills{display:block}
+#root .orbit-mark{visibility:hidden}
+#root .current{opacity:var(--orbit,0)}
+#root #fall{opacity:var(--flow,0)}
+#root #experience h2{position:relative;z-index:2}
+#opening{animation-duration:6.6s;background-repeat:no-repeat;background-color:#162329}
+#opening img.peer{width:128px;height:128px;left:0;top:0;animation:none;transform-origin:center;will-change:transform}
+#opening:after{backdrop-filter:blur(var(--blur,0px))}
+#opening button{z-index:6}
+#water-body{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18)}
+body #root #pool .pearl i{background:none;filter:none}
+#root .pearl img{filter:invert(1) drop-shadow(0 1px 4px #000)}
+#opening{animation-duration:5.62s;pointer-events:none}
+#opening button{pointer-events:auto}
+
+#water-body.lens{background-image:url(rain.webp?v=2);background-repeat:no-repeat;filter:saturate(.4) brightness(1.23)}
+body:has(dialog[open],.viewer) #water-body{visibility:hidden!important}
+footer #showers{position:absolute}
+#root footer{background:#071618 url(weather1.webp) center top/100% 100% no-repeat}
+#impact,#tide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-2;filter:none}
+#tide{object-fit:fill}
+#root footer:before{z-index:-1;background:linear-gradient(180deg,#031217 0%,#07171bd9 8%,#06111620 38%,transparent 76%,#0211138c),linear-gradient(100deg,#010b10a8,transparent 70%);animation:none}
+#root footer .wrap{z-index:1}
+#root footer #showers{opacity:.72}
+@media(max-width:700px){#root footer{background-size:auto 100%}}
+@media(max-aspect-ratio:10/9){#root #tide{object-fit:cover;object-position:66% center}}
+#swell{position:absolute;inset:0;z-index:-2;pointer-events:none;width:100%;height:100%;opacity:0;transition:opacity .44s;object-fit:fill}
+@media(max-aspect-ratio:10/9){#root #swell{object-fit:cover;object-position:66% center}}
+@media(max-width:700px){#root footer .wrap{transform:translateY(-6svh)}}
+
+/* The three application layers share one positioning context with the water. */
+#pool .poolGrid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1080px;width:90%;gap:0;align-items:start}
+.poolGrid section{display:grid;gap:clamp(10px,1.4vw,20px);align-content:start;padding:0 8%}
+.poolGrid section+section{border-left:1px solid #e6ffff26}
+.poolGrid h3{font-size:clamp(24px,2.6vw,38px);letter-spacing:-.04em;margin-bottom:20px}
+#pool .pearl{display:flex;gap:clamp(12px,1.55vw,25px);font-size:clamp(15px,1.28vw,18px);align-items:center;justify-content:flex-start;will-change:transform}
+#pool .pearl i{width:clamp(60px,5.8vw,78px);flex:none}
+#pool .pearl img{width:38%}
+#pool .pearl:hover:before,#pool .pearl:hover:after{width:35%;left:0;top:25%}
+#shared-tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff26;padding-top:22px;margin-top:30px}
+#shared-tools .pearl{padding-left:8%}
+#root .lower .glass-job.job{
+ isolation:isolate;position:relative;width:min(83%,960px);margin:clamp(72px,14vh,175px) auto;
+ padding:clamp(30px,4.4vw,68px);border-radius:clamp(24px,3.5vw,48px);
+ background:linear-gradient(125deg,#e5ffff38,#11292d73 56%,#bcf6ff38);
+ box-shadow:inset 0 1px 4px white,inset 0 -4px 14px #bdfaff66,0 5px 1px #83bfd055,0 24px 60px #011a1b88;
+ border:1px solid #ebfcffc9;backdrop-filter:blur(14px) saturate(.6);transform:none
+}
+#root .glass-job:after{content:"";position:absolute;inset:5px;pointer-events:none;border-radius:inherit;border:1px solid #ffffff42;box-shadow:inset 1px 1px 2px #ffffff45,inset -1px -1px 4px #baf6ff44}
+#root .glass-job .glint{pointer-events:none;z-index:-1;opacity:.46}
+#root .glass-job h3{font-size:clamp(26px,3.1vw,50px);line-height:1.13;letter-spacing:-.045em}
+#root .glass-job small{font-size:clamp(15px,1.48vw,21px);line-height:1.4;letter-spacing:0}
+#root .glass-job small:last-child{font-size:14px;color:#cde1e2}
+#root .glass-job .job-detail{display:block;margin-top:1.6rem}
+#root .glass-job li{color:#ebf4f5;font-size:clamp(15px,1.14vw,18px);line-height:1.55}
+#root .glass-job .tags{margin:24px 0 0}
+#root .glass-job .tags span{background:#06141d3d;border:1px solid #ffffff64}
+#root #experience{padding-block:9vh}
+@media(max-width:760px){
+ #pool .poolGrid{width:96%}
+ .poolGrid section{padding:0 2%;gap:15px}
+ .poolGrid h3{font-size:clamp(18px,5vw,24px);margin-bottom:6px}
+ #pool .pearl{flex-direction:column;gap:5px;text-align:center;font-size:12px}
+ #pool .pearl i{width:60px}
+ #shared-tools .pearl{padding:0}
+ #root .lower .glass-job.job{width:97%;padding:28px 22px}
+}
+
+/* The glass and its orbit use the same projective transform in rain.js. */
+#root #experience{perspective:none}
+#root #experience .glass-job{
+ transition:none;transform-origin:center;backdrop-filter:blur(4px) saturate(.82);
+ -webkit-backdrop-filter:blur(4px) saturate(.82)
+}
+#root #experience .glass-job .glint{
+ background:linear-gradient(112deg,transparent calc(var(--sheen,50%) - 25%),#e8fdff22 var(--sheen,50%),transparent calc(var(--sheen,50%) + 24%)),
+ linear-gradient(0deg,#060b0ed9,transparent 40%)
+}
+#root #experience .glint:before{animation:none;opacity:0}
+@media(prefers-reduced-motion:reduce){
+ #root #experience .glass-job{transform:none!important}
+}
+#near-water{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;filter:saturate(.5) brightness(1.18);z-index:1000}
+body:has(dialog[open],.viewer) #near-water{display:none}
+
+/* Avoid re-filtering the whole viewport on slow compositors. */
+:root.economy #nature {filter:none;background-color:#04101a;background-blend-mode:soft-light}
+:root.economy #nature:before {background-color:#081b19;background-blend-mode:soft-light}
+:root.economy :is(#water-body,#near-water,.leaf,#opening img) {filter:none!important}
+:root.economy #water-body.lens,:root.economy #root .pearl i {background-image:url(still.webp?v=2)}
+:root.economy #opening:after,:root.economy #root :is(.crystal,.job,.channels a,.channels button) {
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+}
+:root.lite #root * {animation:none!important;scroll-behavior:auto}
+:root.lite #root [data-reveal] {opacity:1;visibility:visible}
+:root.lite body #root #pool .pearl i {background:url(still.webp?v=2) center/contain no-repeat}
+:root.lite #ribbons,:root.lite #nature:before {transition:opacity .3s}
+:root.lite #root #pool .pearl {will-change:auto}
