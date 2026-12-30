@@ -1,26 +1,29 @@
-import {makeWater} from './water.js?v=1'
+import {makeWater} from './water.js?v=2'
+import {flow} from './flow.js?v=1'
 import {every} from './motion.js?v=1'
 // The water ring around the device. One render makes two layers: the far side
 // sits under the page content, the near side between the device and the text.
 const {sin,cos,PI,abs,max,min}=Math,tau=PI*2
 const mix=(a,b,p)=>a+(b-a)*p
 const smooth=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
-const between=(a,b)=>abs(((a-b+PI*3)%tau+tau)%tau-PI)
+const turned=a=>(a%tau+tau)%tau
 // Same numbers as ringSpine in water.js, for hit tests and the hand-over drop.
 export function ringAt(a,s){
  const t=s.time,g=s.grown
  const q=2*(a+t*.25)+1.05,crest=.5+.5*sin(q+.62*sin(q))
  let W=.017+.186*crest**1.3*(.86+.14*sin(a+.25*t+2.2))
- const arc=Math.sqrt(max(0,1-(between(a,s.anchor)/max(.001,s.span))**2))
- W=mix(s.ball,W,g)*mix(arc,1,smooth(.72,1,g))
+ const from=turned(a-s.cut)-turned(s.anchor-s.cut),reach=max(.001,s.span[from<0?0:1]),away=abs(from)/reach
+ const arc=Math.sqrt(max(0,1-away*away)),tip=(1-away)*reach-.13
+ W=(mix(s.ball,W,g)+.055*(1-smooth(.9,1,g))*smooth(.05,.45,g)*Math.exp(-tip*tip*70))*mix(arc,1,smooth(.9,1,g))
  const R=.72+g*(.035*sin(2*a+.5*t)+.030*sin(3*a-.6*t+1.7)+.35*(W-.07))
- const x=R*cos(a),y=g*(.05*sin(2*a+1-.45*t)+.03*sin(3*a+.8*t)),z=R*sin(a),m=s.turn
+ const round=1-smooth(0,.3,g),ca=cos(s.anchor),sa=sin(s.anchor),m=s.turn
+ const x=mix(R*cos(a),(ca-sa*from)*.72,round),y=g*(.05*sin(2*a+1-.45*t)+.03*sin(3*a+.8*t)),z=mix(R*sin(a),(sa+ca*from)*.72,round)
  const X=m[0]*x+m[3]*y+m[6]*z,Y=m[1]*x+m[4]*y+m[7]*z,Z=m[2]*x+m[5]*y+m[8]*z
  const w=(5-Z)/5
- return [X/w*s.scale,-Y/w*s.scale,W/w*s.scale]
+ return [X/w*s.scale,-Y/w*s.scale,W/w*s.scale,w,X,Y]
 }
 // Tilt back, then lean. Columns first, as WebGL wants it.
-function orient(tilt,lean,yaw){
+export function orient(tilt,lean,yaw){
  const ct=cos(tilt),st=sin(tilt),cl=cos(lean),sl=sin(lean),cy=cos(yaw),sy=sin(yaw)
  // lean(roll) * tilt(pitch) * yaw
  const pitch=[[1,0,0],[0,ct,-st],[0,st,ct]],roll=[[cl,-sl,0],[sl,cl,0],[0,0,1]],spin=[[cy,0,sy],[0,1,0],[-sy,0,cy]]
@@ -37,7 +40,7 @@ export function heroWater(back,stage){
  const front=back.cloneNode()
  front.id='near-water'
  let water,lost=false
- try{water=makeWater(back)}catch(error){console.warn(error)}
+ try{water=makeWater(back,{extra:{flow}})}catch(error){console.warn(error)}
  back.addEventListener('webglcontextlost',()=>{lost=true;still()})
  const plate=document.createElement('canvas'),pen=plate.getContext('2d')
  const forest=new Image(),devices=[0,1,2].map(i=>{const m=new Image();m.src='product-'+i+'.webp';return m})
@@ -69,8 +72,41 @@ export function heroWater(back,stage){
   }
   water.picture('plate',plate)
  }
+ const upright=new Float32Array([1,0,0,0,1,0,0,0,1])
  let scene=null
+ const css=(layer,name,value)=>{if(layer.style[name]!==value)layer.style[name]=value}
+ // Common to the ring and the flow: is there something to refract yet?
+ function ready(s,first){
+  if(lost||pictures||!forest.naturalWidth)return false
+  if(!surroundings){water.picture('env',forest);surroundings=true}
+  if(due(s.time,s.still||first))compose(s.ribbons,s.W,s.H,s.camera)
+  return true
+ }
+ let flowing=false
  return {
+  get water(){return lost||pictures?null:water},
+  hideFlow(){
+   if(!flowing)return
+   flowing=false
+   if(!shown)back.style.visibility='hidden'
+  },
+  // The drop and its streams, on the far canvas alone. page: the box is in
+  // page coordinates and scrolls with the text.
+  flow(s){
+   if(!ready(s,!flowing)){this.hideFlow();return}
+   const {left,top,width,height,W,H}=s
+   const paint=water.prepare({
+    width,height,time:s.time,turn:upright,x:s.x,y:s.y,scale:s.scale,
+    density:min(max(1.25,devicePixelRatio),s.density,2100/width)*s.quality,
+    screen:[W,H],corner:s.page?[left-scrollX,top-scrollY]:[left,top],frame:[0,0,1,1],device:0,uniforms:s.uniforms
+   },s.detail,'flow')
+   paint()
+   css(back,'position',s.page?'absolute':'fixed')
+   css(back,'width',width+'px');css(back,'height',height+'px')
+   css(back,'transform','translate3d('+left+'px,'+top+'px,0)')
+   css(back,'opacity',s.opacity+'');css(back,'zIndex',s.front?'1000':'')
+   css(back,'visibility','visible');flowing=true
+  },
   // Settles once the pictures it refracts are there, for pages that draw once.
   loaded:Promise.allSettled([forest,...devices].map(image=>image.decode())),
   get scene(){return scene},
@@ -80,20 +116,26 @@ export function heroWater(back,stage){
    const {W,H,time,grown,opacity}=s
    const on=opacity>.002&&grown>.001
    if(!on){
-    if(shown){back.style.visibility=front.style.visibility='hidden';shown=0}
+    if(shown){front.style.visibility='hidden';if(!flowing)back.style.visibility='hidden';shown=0}
     pictures?.hide();scene=null
     return
    }
    const turn=orient(s.tilt,s.lean,s.yaw)
-   scene={time,grown,turn,anchor:s.anchor,span:PI*1.02*grown+s.ball/.72,ball:s.ball,scale:s.scale,x:s.x,y:s.y}
+   const ends=[turned(s.anchor-s.cut),turned(s.cut-s.anchor)].map(e=>e*1.02*grown+s.ball/.72)
+   scene={time,grown,turn,anchor:s.anchor,cut:s.cut,span:ends,ball:s.ball,scale:s.scale,x:s.x,y:s.y}
    if(s.pin){
     // Keep the bead under the travelling drop while the ring opens.
     const [ax,ay]=ringAt(s.anchor,scene)
     scene.x=mix(s.pin.x-ax,s.x,s.pin.hold);scene.y=mix(s.pin.y-ay,s.y,s.pin.hold)
    }
+   {
+    // What flow.js needs to draw the same drop once the ring has gathered.
+    const [,,,w,X,Y]=ringAt(s.anchor,scene),h=[cos(s.anchor),0,sin(s.anchor)],m=turn
+    const spin=([x,y,z])=>[m[0]*x+m[3]*y+m[6]*z,m[1]*x+m[4]*y+m[7]*z,m[2]*x+m[5]*y+m[8]*z]
+    scene.seat={scale:s.scale/w,level:Y,eye:[X,Y],body:new Float32Array([...spin([-h[2],0,h[0]]),...spin(h),...spin([0,1,0])])}
+   }
    if(pictures){pictures.show(scene,opacity);return}
-   if(lost||!forest.naturalWidth)return
-   if(!surroundings){water.picture('env',forest);surroundings=true}
+   if(!ready(s,!shown))return
    const tier=tiers[s.economy?'economy':min(W,H)<600?'phone':'desktop']
    const width=Math.ceil(s.scale*2.62),height=Math.ceil(s.scale*2.36)
    const left=Math.round(scene.x-width/2),top=Math.round(scene.y-height/2)
@@ -101,7 +143,6 @@ export function heroWater(back,stage){
    if(s.project!==device&&devices[s.project].complete&&devices[s.project].naturalWidth){
     water.picture('device',devices[s.project]);device=s.project;swap=time
    }
-   if(due(time,s.still||!shown))compose(s.ribbons,W,H,s.camera)
    const f=s.frame
    const paint=water.prepare({
     width,height,time,turn,x:scene.x-left,y:height-(scene.y-top),scale:s.scale,
@@ -109,8 +150,9 @@ export function heroWater(back,stage){
     density:min(max(1.25,devicePixelRatio),tier.density,2100/width)*s.quality,
     screen:[W,H],corner:[left,top],frame:f?[f.left,f.top,f.width,f.height]:[0,0,1,1],
     device:f?smooth(0,.5,time-swap+(s.still?1:0))*s.solid:0,flood:smooth(.5,1,grown),
-    uniforms:{span:scene.span,anchor:s.anchor,ball:s.ball,grown}
+    uniforms:{span:scene.span,anchor:s.anchor,cut:s.cut,ball:s.ball,grown}
    },tier)
+   flowing=false;css(back,'position','fixed');css(back,'zIndex','')
    if(!shown){back.style.visibility=front.style.visibility='visible';shown=1}
    paint(true)
    const w=back.width,h=back.height
@@ -118,10 +160,10 @@ export function heroWater(back,stage){
    else copy.clearRect(0,0,w,h)
    copy.drawImage(back,0,0)
    paint(false)
-   const css='translate3d('+left+'px,'+top+'px,0)'
+   const move='translate3d('+left+'px,'+top+'px,0)'
    for(const layer of [back,front]){
     if(layer.style.width!==width+'px'){layer.style.width=width+'px';layer.style.height=height+'px'}
-    layer.style.transform=css;layer.style.opacity=opacity
+    layer.style.transform=move;layer.style.opacity=opacity
    }
   }
  }
