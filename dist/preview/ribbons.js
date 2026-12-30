@@ -29,7 +29,7 @@ export function ribbons(nature,reduced,target){
   layer.style.opacity=amount
   if(light)light.style.opacity=amount*.62
   if(reduced&&drawn&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
-  if(!amount||!due(t,reduced||Math.abs(priorY-y)>=1))return
+  if(!amount||!due(t,target||reduced||Math.abs(priorY-y)>=1))return
   drawn=true;priorY=y
   const vw=target?target.clientWidth:innerWidth, vh=target?target.clientHeight:innerHeight
   lastWidth=vw;lastHeight=vh
@@ -104,5 +104,6 @@ export function ribbons(nature,reduced,target){
    const off=Math.sin(i*2.13+.04*t)
    band(off,Math.max(.8,width*.002*(1+.62*Math.cos(i))),i%4?.12:.26,i%3?'77,205,255':'174,245,128')
   }
+  return true
  }
 }

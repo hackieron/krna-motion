@@ -1,4 +1,4 @@
-import {ribbons} from './ribbons.js?v=5'
+import {ribbons} from './ribbons.js?v=6'
 import {every} from './motion.js?v=1'
 
 export function contactWave(footer,reduced){
@@ -70,7 +70,15 @@ export function contactWave(footer,reduced){
       grid.fill()
     }
   }
-  return (time,impact,spread)=>{ // impact: share of the height where the drop fell
+  // A picture of the ribbons for contact.js, or null while the last one will do.
+  function paint(time){
+    width=footer.clientWidth
+    height=footer.clientHeight
+    // With reduced motion they are drawn once, perhaps before anyone asked here.
+    if(reduced){render({pan:0},time,0,1);return canvas}
+    return due(time)&&render({pan:0},time,0,1)?canvas:null
+  }
+  return {paint,plain:(time,impact,spread)=>{ // impact: share of the height where the drop fell
     if(previousSpread!==spread){
       footer.style.setProperty('--bloom',spread)
       scene.style.maskImage=spread===1?'none':
@@ -86,5 +94,5 @@ export function contactWave(footer,reduced){
     if(trail.length&&time-trail[0].time>1)trail.length=0
     render({pan:0},reduced?0:time,0,1)
     floor(reduced?0:time)
-  }
+  }}
 }

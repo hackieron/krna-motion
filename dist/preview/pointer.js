@@ -20,6 +20,7 @@ function surface(s,x,y){
    check(ring.x+cx,ring.y+cy,r)
   }
  }else if(s.opacity>.2)for(const pt of strips)check(...pt)
+ if(s.sheet&&x>s.sheet.left&&x<s.sheet.right&&y>s.sheet.top&&y<s.sheet.bottom)return {x,y,gap:-6}
  if(y>s.pond&&s.pond<innerHeight)return {x,y,gap:-6}
  return target
 }
