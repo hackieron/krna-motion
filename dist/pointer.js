@@ -1,4 +1,4 @@
-import {controls} from './buttons.js'
+import {controls} from './buttons.js?v=3'
 // Hit test the simulated surface rather than the rectangular canvas.
 function surface(s,x,y){
  const {leaf,parts,open,orbit,phase,span,view,t}=s

@@ -1,4 +1,5 @@
-import {ribbons} from './ribbons.js?v=3'
+import {ribbons} from './ribbons.js?v=4'
+import {every} from './motion.js?v=1'
 
 export function contactWave(footer,reduced){
  const scene=document.createElement('div')
@@ -9,7 +10,8 @@ export function contactWave(footer,reduced){
  scene.append(canvas)
  const render=ribbons(null,reduced,canvas)
  let previousSpread
- let width,height,lastFrame=-Infinity
+ let width,height
+ const due=every(.032)
  const trail=[]
  function touch(e){
    const b=footer.getBoundingClientRect()
@@ -77,8 +79,7 @@ export function contactWave(footer,reduced){
     }
     if(!spread||document.hidden)return
     if(reduced&&width===footer.clientWidth&&height===footer.clientHeight)return
-    if(time-lastFrame<.032&&!reduced)return
-    lastFrame=time
+    if(!due(time,reduced))return
     width=footer.clientWidth
     height=footer.clientHeight
     if(trail.length&&time-trail[0].time>1)trail.length=0

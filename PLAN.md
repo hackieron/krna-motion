@@ -48,7 +48,7 @@ predate the ribbon and colour decisions.
 
 ## Steps
 
-- [ ] **1. Foundation.** Frame pacing in `rain.js` that is right at 60, 75, 90,
+- [x] **1. Foundation.** Frame pacing in `rain.js` that is right at 60, 75, 90,
   120, 144 and 165 Hz (the 14 ms gate gives 38 fps at 75 Hz). Quality control
   from real cost, with recovery, and economy mode that can switch back off.
   Frame-rate independent smoothing everywhere (`buttons.js` hover). Cache
@@ -79,3 +79,32 @@ predate the ribbon and colour decisions.
 
 Each session ticks its step and adds a short note: what changed, decisions the
 next step needs, what is untested.
+
+### Step 1, Foundation
+
+- `dist/motion.js` (import it as `./motion.js?v=1` everywhere, a different query
+  creates a second clock): `pace` (time, dt, quality, economy), `decay(rate, dt)`,
+  `every(seconds)` to limit a layer, `spring(springs.water | droplet | settle)`,
+  `GRAVITY`, `fallen`, `fallTime`. `dist/gl.js`: `uniforms(gl, program)`, a cached
+  lookup. The springs, gravity and fall helpers are not used by the site yet.
+- Pacing draws every nth refresh: 60, 75, 90, 60, 72, 82.5 fps at 60, 75, 90,
+  120, 144, 165 Hz. Economy gives 30, 37.5, 30, 30, 36, 33.
+- Multiply new water passes by `pace.quality` (0.55 to 1, or 0.36 to 0.52 in
+  economy). It falls after a slow 1.5 s and climbs back when frames are on time.
+  Economy leaves on a trial after about 9 s of steady frames, waits longer after
+  each failure and stays on after five. Devices with 4 or fewer cores start in
+  economy and can now leave it, which downloads `rain.webp` at that point.
+- GRAVITY is 2.4 viewport heights/s^2, a starting value nobody has seen in
+  motion. Pond and splash still use their own numbers until step 4.
+- Checks: `node tools/pacing.mjs` (simulated displays) and
+  `node tools/capture.js OUT` (55 to 60 s, 14 shots each on desktop and phone).
+  Capture the old and new site, then `--compare A B`. Unchanged code compares at
+  0.00, except up to about 0.7% on project shots and faint noise on drop-falls.
+- Not changed: `surface.js` and `reflection.js` (their import version is inside
+  the compiled app), and the compiled device renderer's own 32 ms gate, which
+  gives 25 fps at 75 Hz. Step 5 touches both.
+- Untested: any real GPU, phone or high refresh display. The step down in
+  quality or the switch out of economy may be visible on real hardware.
+- Do not read or grep `dist/assets/*.js` from the shell: a privacy guard can
+  refuse it because the site's contact address is inside. Use the Read and Grep
+  tools.

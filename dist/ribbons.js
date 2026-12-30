@@ -1,3 +1,4 @@
+import {every} from './motion.js?v=1'
 // Layer translucent filaments at different focal depths. The same scroll
 // coordinate drives the broad bend and the faster currents inside it.
 export function ribbons(nature,reduced,target){
@@ -13,12 +14,13 @@ export function ribbons(nature,reduced,target){
  const blur=soft.getContext('2d')
  const brush=glow.getContext('2d')
  let lastWidth,lastHeight
- let previous=-1,priorY=-1
+ let drawn=false,priorY=-1
+ const due=every(.031)
  return (view,t,y,amount)=>{
   layer.style.opacity=amount
-  if(reduced&&previous>=0&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
-  if(!amount||(!reduced&&t-previous<.031&&Math.abs(priorY-y)<1))return
-  previous=t;priorY=y
+  if(reduced&&drawn&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
+  if(!amount||!due(t,reduced||Math.abs(priorY-y)>=1))return
+  drawn=true;priorY=y
   const vw=target?target.clientWidth:innerWidth, vh=target?target.clientHeight:innerHeight
   lastWidth=vw;lastHeight=vh
   const economy=document.documentElement.classList.contains('economy')

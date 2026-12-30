@@ -1,3 +1,4 @@
+import {uniforms} from './gl.js?v=1'
 // Coordinates are normalized to the leaf's 1.5:1 viewport. The midrib
 // parameter u is also the contact coordinate used by the travelling lens.
 const {sin,cos,PI}=Math
@@ -183,7 +184,7 @@ function droplets(gl,index){
  }
  gl.linkProgram(prog)
  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog))
- const loc=k=>gl.getUniformLocation(prog,k)
+ const loc=uniforms(gl,prog)
  const image=gl.createTexture()
  gl.activeTexture(gl.TEXTURE2)
  gl.bindTexture(gl.TEXTURE_2D,image)
@@ -249,7 +250,7 @@ function mesh(canvas,index){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
- const loc=name=>gl.getUniformLocation(program,name)
+ const loc=uniforms(gl,program)
  const coords=[],tri=[]
  const cols=160,rows=72
  for(let i=0;i<=cols;i++)for(let j=0;j<=rows;j++){

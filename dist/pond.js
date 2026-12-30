@@ -1,3 +1,4 @@
+import {uniforms} from './gl.js?v=1'
 // A projected grid puts most of the vertices near the viewer.
 // World space uses X for the shoreline and Z for distance from the camera.
 const shared=`
@@ -185,6 +186,7 @@ export function makePond(canvas){
  gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0)
  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer())
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW)
+ const passes=[mesh,spray].map(p=>[p,uniforms(gl,p)])
  let loaded=0
  for(const [unit,src] of ['swell.png','woodland.webp'].entries()){
   const img=new Image()
@@ -208,10 +210,10 @@ export function makePond(canvas){
   const w=Math.round(aspect*h)
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
-  for(const p of [mesh,spray]){
+  for(const [p,at] of passes){
    gl.useProgram(p)
-   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age}))gl.uniform1f(gl.getUniformLocation(p,k),v)
-   gl.uniform1i(gl.getUniformLocation(p,'sky'),1)
+   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age}))gl.uniform1f(at(k),v)
+   gl.uniform1i(at('sky'),1)
    if(p===mesh)gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
    else gl.drawArrays(gl.POINTS,0,98)
   }

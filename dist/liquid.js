@@ -1,3 +1,4 @@
+import {uniforms} from './gl.js?v=1'
 // Screen-space water. The source plates are the same forest and device
 // artwork displayed by the page. Normals vary continuously with the flow.
 const fragment=`#version 300 es
@@ -225,7 +226,7 @@ export function liquid(canvas){
  gl.linkProgram(program)
  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
  gl.useProgram(program)
- const loc=name=>gl.getUniformLocation(program,name)
+ const loc=uniforms(gl,program)
  function plate(src){
   const texture=gl.createTexture(),img=new Image()
   gl.bindTexture(gl.TEXTURE_2D,texture)

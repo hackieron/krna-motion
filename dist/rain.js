@@ -1,10 +1,11 @@
-import {contactWave} from './ink.js?v=5'
-import {ribbons} from './ribbons.js?v=3'
-import {wetButtons} from './buttons.js?v=2'
+import {contactWave} from './ink.js?v=6'
+import {ribbons} from './ribbons.js?v=4'
+import {wetButtons} from './buttons.js?v=3'
 import {camera,frameForest,projectView} from './camera.js?v=3'
-import {pointerWater} from './pointer.js'
-import {makeLeaf} from './canopy.js?v=5'
-import {liquid} from './liquid.js?v=12'
+import {pointerWater} from './pointer.js?v=2'
+import {makeLeaf} from './canopy.js?v=6'
+import {liquid} from './liquid.js?v=13'
+import {decay,pace} from './motion.js?v=1'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -322,7 +323,7 @@ function start(){
  const nearby=new IntersectionObserver(async entries=>{
   if(!entries.some(e=>e.isIntersecting)||reduced)return
   nearby.disconnect()
-  try{simulate=(await import('./pond.js?v=4')).makePond(sea)}catch(error){console.warn(error)}
+  try{simulate=(await import('./pond.js?v=5')).makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
   sea.addEventListener('webglcontextlost',backup,{once:true})
  },{rootMargin:'150% 0px'})
@@ -341,7 +342,7 @@ function start(){
   }
   return age
  }
- let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
+ let smoothScroll=scrollY,dt=1/60
  let lastX,lastY,velocityX=0,velocityY=0
  // One screen-space anchor drives the lens, the split origin and the sea impact.
  // Section bounds are sampled each frame so content and viewport changes
@@ -477,10 +478,10 @@ function start(){
   y=mix(y,centerY,orbit)
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
-  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*75))
+  const follow=decay(orbit>.98||open>.98?40:14+track*75,dt)
   if(lastX===undefined||reduced){lastX=x;lastY=y}
   const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
-  const smooth=1-Math.exp(-dt*9)
+  const smooth=decay(9,dt)
   velocityX=mix(velocityX,(nx-lastX)/Math.max(dt,.001),smooth)
   velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
   lastX=x=nx;lastY=y=ny
@@ -515,7 +516,7 @@ function start(){
   const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
   canvas.style.opacity=leaf.active||(reduced&&!poolVisible)?0:opacity
   if(!asLens&&opacity>.001&&!leaf.active&&(!reduced||poolVisible))render({
-   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality:economy()?Math.min(.52,quality):quality,wrap,axes,view,
+   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality:pace.quality,wrap,axes,view,
    scale:mix(Math.min(W,850),span,loop),
    radius:size*.42*(1-ease(open/.55))
   })
@@ -544,25 +545,34 @@ function start(){
    parts[i*3+2]=depth*mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
   }
  }
- let prev=-100
+ // The class is shared with the stylesheets and the compiled app, which can
+ // also set it. Fetch the full artwork before giving up the still version.
+ let leaving=false
+ function balance(){
+  if(economy()&&!pace.economy)pace.economy=true
+  else if(pace.economy&&!economy())document.documentElement.classList.add('economy')
+  if(!pace.ready||leaving)return
+  leaving=true
+  const full=new Image()
+  full.src='rain.webp?v=2'
+  full.decode().then(()=>{
+   if(pace.ready){
+    pace.economy=false
+    document.documentElement.classList.remove('economy')
+   }
+   leaving=false
+  }).catch(()=>{})
+ }
  function tick(now){
   if(!reduced)requestAnimationFrame(tick)
   if(document.hidden||(!reduced&&window.projectDive?.progress===1))return
-  const elapsed=now-prev
-  if(!reduced&&elapsed<(economy()?31:14))return
-  prev=now
-  const t=reduced?0:now/1000
-  dt=Math.min(.16,elapsed*.001)
-  smoothScroll=mix(smoothScroll,scrollY,reduced?1:1-Math.exp(-dt*12))
-  if(elapsed<600&&!document.hidden){
-   average+=.045*(elapsed-average)
-   if(now-lastAdjustment>1500){
-    if(average>32)document.documentElement.classList.add('economy')
-    if(average>22)quality=Math.max(.55,quality-.12)
-    else if(average<18)quality=Math.min(1,quality+.06)
-    lastAdjustment=now
-   }
+  balance()
+  if(!reduced){
+   if(!pace.frame(now))return
+   dt=pace.dt
   }
+  const t=reduced?0:now/1000
+  smoothScroll=mix(smoothScroll,scrollY,reduced?1:decay(12,dt))
   if(!reduced&&visible(footer)&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
   else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
