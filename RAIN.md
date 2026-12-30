@@ -33,3 +33,13 @@ WebGL grid combines this field with a procedural impact, small rain waves
 and spray. woodland.webp supplies the forest and reflections. Browsers
 without GPU acceleration use Canvas ripples over the same forest plate.
 Reduced motion skips the impact.
+
+camera.js computes the scroll and time dependent view angles and project
+colors. Only the project water and technology beads use the color ramps.
+The leaf vertex shader and water contact points share one projection.
+The transition to the pool samples the forest for clear transmission.
+
+buttons.js uses one WebGL 2 context to render the visible control meshes
+into an atlas. Controls retain their native click targets and accessible
+labels. pointer.js hit tests the projected stream, project arc and stack
+beads. Reduced motion disables the cursor, camera and surface oscillations.

@@ -35,3 +35,23 @@
  #root footer .wrap{transform:translateY(-12svh)}
  #root footer{background-size:auto 100%}
 }
+#water-pointer,.click-wave{position:fixed;top:0;left:0;z-index:2147483646;pointer-events:none}
+#water-pointer{width:144px;height:144px}
+html.water-mouse,html.water-mouse *{cursor:none!important}
+.click-wave{width:64px;height:64px;box-sizing:border-box;border-radius:50%;border:1px solid #acf0ffad;box-shadow:0 0 7px #59bfff66,inset 0 0 9px #86dfff55;animation:capillary .78s ease-out both}
+@keyframes capillary{from{transform:translate(-50%,-50%) scale(.12);opacity:1}to{transform:translate(-50%,-50%) scale(3.8);opacity:0}}
+body :is(.pill,button.round,button.menu,button.playback,#opening button).wet-control{
+ isolation:isolate;overflow:visible!important;color:#f5fcff;background:transparent!important;
+ box-shadow:none!important;border-color:transparent!important;text-shadow:0 1px 4px #001420;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important
+}
+#opening button.wet-control>.control-water,.wet-control>.control-water{position:absolute;pointer-events:none;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);z-index:-1}
+button.menu.wet-control,button.playback.wet-control{position:relative;width:40px;height:40px}
+.wet-control:focus-visible{outline:2px solid #b8ecff;outline-offset:4px}
+
+.wet-control>.control-water{filter:drop-shadow(0 4px 3px #0009) saturate(.11);transition:filter .8s}
+.theater.color-0 .wet-control>.control-water{filter:drop-shadow(0 4px 3px #0009) hue-rotate(-44deg) saturate(.83)}
+.theater.color-1 .wet-control>.control-water{filter:drop-shadow(0 4px 3px #0009) hue-rotate(188deg) saturate(1.15)}
+.theater.color-2 .wet-control>.control-water{filter:drop-shadow(0 4px 3px #0009) hue-rotate(68deg) saturate(.87)}
+
+#water-body:not(.lens){filter:saturate(var(--saturation,.5)) brightness(1.16)}

@@ -2,8 +2,18 @@
 // artwork displayed by the page. Normals vary continuously with the flow.
 const fragment=`#version 300 es
 precision highp float;
-uniform sampler2D forest,project;
-uniform float time;
+uniform sampler2D forest,project,woodland;
+uniform float clearDrop;
+uniform vec3 shallow,deep;
+uniform float tint;
+uniform float time,yaw,pitch,tilt,bank,macro;
+vec3 world(vec3 ray){
+ float c=cos(pitch),s=sin(pitch);
+ ray.yz=mat2(c,s,-s,c)*ray.yz;
+ c=cos(yaw);s=sin(yaw);
+ ray.xz=mat2(c,s,-s,c)*ray.xz;
+ return ray;
+}
 uniform vec2 resolution;
 out vec4 color;
 float hash(vec2 p){
@@ -31,7 +41,7 @@ float joinWater(float a,float b,float k){
 }
 vec2 path(float angle,float t){
  float r=.303+orbit*(.025*sin(3.*angle-1.71*t)+.015*sin(5.*angle-2.3*t));
- return r*vec2(cos(angle),.81*sin(angle)-.16*cos(angle));
+ return r*vec2(cos(angle),tilt*sin(angle)+bank*cos(angle));
 }
 void main(){
  vec2 uv=gl_FragCoord.xy/resolution;
@@ -61,7 +71,7 @@ void main(){
   activeShape=wrap;
  }else if(orbit>0.){
   vec2 q=p+path(phase,t);
-  float angle=atan((q.y+.16*q.x)/.81,q.x);
+  float angle=atan((q.y-bank*q.x)/tilt,q.x);
   float theta=mod(angle-phase+TAU*1.5,TAU)-TAU*.5;
   float span=3.141593*orbit;
   float a=phase+clamp(theta,-span,span);
@@ -109,9 +119,9 @@ void main(){
  if(edge< -aa)discard;
  vec3 n=normalize(vec3(-slope,1.));
  vec3 v=vec3(0.,0.,1.);
- vec3 ref=reflect(-v,n);
+ vec3 ref=world(reflect(-v,n));
  vec3 into=refract(-v,n,1./1.333);
- vec3 exitRay=normalize(2.*into+v);
+ vec3 exitRay=world(normalize(2.*into+v));
  vec2 st=vec2(uv.x,1.-uv.y);
  vec2 samplePoint=clamp(st*.74+.13+vec2(1.,-1.)*exitRay.xy*.49,.01,.99);
  vec3 base=textureLod(forest,samplePoint,1.25).rgb;
@@ -127,8 +137,22 @@ void main(){
  vec3 result=sqrt(radiance/(1.+radiance*.72));
  vec2 coords=p/max(.00001,2.38*radius/scale)+.5;
  vec4 glass=texture(lens,coords);
+ float depth=clamp(z/max(w,.0001),0.,1.);
+ float band=clamp(.44*depth+.45*st.y+.19*sin(4.*st.x+time*.58+ref.x),0.,1.);
+ vec3 ocean=mix(shallow,deep,band);
+ float luminance=dot(result,vec3(.26,.61,.13));
+ result=mix(result,ocean*(.48+1.12*luminance),.54*tint*(1.-smoothstep(.57,1.,luminance)));
+ glass.rgb=mix(glass.rgb,ocean*(.42+length(glass.rgb)*.65),.31*tint);
  float absorb=smoothstep(0.,.16,max(activeShape,split));
  color=mix(vec4(glass.rgb,glass.a),vec4(result,(.89+.11*fresnel)*smoothstep(-aa,aa,edge)),absorb);
+ if(clearDrop>0.){
+  vec3 bank=textureLod(woodland,clamp(st+exitRay.xy*.24,.01,.99),1.2).rgb;
+  vec3 trees=textureLod(woodland,env,1.).rgb;
+  vec3 water=mix(bank*1.16,trees*1.53,.08+.9*fresnel);
+  water+=vec3(.55*fresnel+1.8*pow(sun,55.));
+  color=mix(color,vec4(water,(.71+.29*fresnel)*smoothstep(-aa,aa,edge)),clearDrop);
+ }
+ if(macro>.0001)color=vec4(mix(glass.rgb,result,.76*macro),glass.a);
 }`
 export function liquid(canvas){
  let last=null
@@ -174,27 +198,32 @@ export function liquid(canvas){
   img.src=src
   return texture
  }
- const forest=plate('weather0.webp')
+ const forest=plate('weather0.webp'),woodland=plate('woodland.webp')
  const projects=[0,1,2].map(i=>plate('product-'+i+'.webp'))
  const lens=plate('still.webp')
  gl.uniform1i(loc('project'),1)
  gl.uniform1i(loc('lens'),2)
+ gl.uniform1i(loc('woodland'),3)
  return draw
  function draw(state){
   last=state
-  const {time,orbit,fall,phase,split,scale,radius,x,y,parts,quality,motion,wrap,axes}=state
+  const {time,orbit,fall,phase,split,scale,radius,x,y,parts,quality,motion,wrap,axes,view}=state
   const ratio=Math.min(Math.max(1.25,devicePixelRatio),2.5,2400/Math.max(innerWidth,innerHeight))*quality
   const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
   if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}
   gl.uniform2f(loc('resolution'),w,h)
   gl.uniform2f(loc('screen'),innerWidth,innerHeight)
   gl.uniform2f(loc('anchor'),x,y)
-  for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius,motion}))gl.uniform1f(loc(key),value)
+  for(const [key,value] of Object.entries({time,orbit,fall,phase,split,scale,radius,motion,yaw:view.yaw,pitch:view.pitch,bank:view.bank,tilt:view.tilt,macro:view.macro}))gl.uniform1f(loc(key),value)
+  gl.uniform3fv(loc('shallow'),view.shallow)
+  gl.uniform3fv(loc('deep'),view.deep)
+  gl.uniform1f(loc('tint'),view.tint)
+  gl.uniform1f(loc('clearDrop'),view.clearDrop)
   gl.uniform4fv(loc("axes"),axes)
   gl.uniform1f(loc("wrap"),wrap)
   if(split)gl.uniform3fv(loc('parts[0]'),parts)
   const project=projects[document.querySelector('.color-1')?1:document.querySelector('.color-2')?2:0]
-  ;[forest,project,lens].forEach((texture,i)=>{
+  ;[forest,project,lens,woodland].forEach((texture,i)=>{
    gl.activeTexture(gl.TEXTURE0+i)
    gl.bindTexture(gl.TEXTURE_2D,texture)
   })

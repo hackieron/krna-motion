@@ -90,12 +90,12 @@ void main(){
  vec3 c=mix(deep,light,f+.045);
  // Forward scattering and sky transmission through thin crests.
  float crest=smoothstep(.035,.19,world.y)*smoothstep(.2,.85,length(slope));
- c+=vec3(.11,.19,.2)*max(0.,world.y-.045);
+ c+=vec3(.16)*max(0.,world.y-.045);
  if(age>0.&&age<1.1&&length(q)<.66){
   float veil=crest*(1.-smoothstep(.46,.72,length(q)));
   vec3 transmitted=environment(normalize(vec3(.38+n.x,.35+n.y,1.)));
-  c+=veil*(transmitted*.41+vec3(.025,.06,.066));
-  c+=vec3(.6,.76,.8)*.24*veil*pow(1.-abs(dot(eye,n)),3.);
+  c+=veil*(transmitted*.41+vec3(.048));
+  c+=vec3(.74)*.24*veil*pow(1.-abs(dot(eye,n)),3.);
  }
  // Blend to the forest bank along a curved waterline.
  vec2 st=vec2(gl_FragCoord.x/(aspect*size),1.-gl_FragCoord.y/size);
@@ -146,9 +146,11 @@ void main(){
  vec3 r=reflect(-v,n);
  vec3 skyLight=texture(sky,vec2(.5+.42*r.x,.4-.37*r.y)).rgb;
  vec3 through=texture(sky,vec2(.5+.32*p.x,.36-.28*p.y)).rgb;
- vec3 c=mix(through*.82,skyLight*1.25,.1+.87*pow(1.-n.z,2.));
+ float grazing=pow(1.-n.z,2.);
+ vec3 c=mix(through,skyLight*1.25,.06+.91*grazing);
+ c+=vec3(.48)*grazing;
  c+=pow(max(0.,dot(r,normalize(vec3(.38,.72,.6)))),24.);
- color=vec4(c*1.2,alpha);
+ color=vec4(c*1.14,alpha*(.74+.26*grazing));
 }`
 export function makePond(canvas){
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:false})

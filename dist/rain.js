@@ -1,5 +1,8 @@
-import {makeLeaf} from './canopy.js?v=2'
-import {liquid} from './liquid.js?v=10'
+import {wetButtons} from './buttons.js'
+import {camera,frameForest,projectView} from './camera.js'
+import {pointerWater} from './pointer.js'
+import {makeLeaf} from './canopy.js?v=3'
+import {liquid} from './liquid.js?v=11'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -77,14 +80,14 @@ function intro(){
   peers.forEach((bead,i)=>{
    const layer=.28+((i*17)%23)/17
    const side=i%2?1:-1
-   const x=innerWidth*(.5+side*(.055+(i*7%13)*.043)*scale)+sin(i+t)*7
+   const x=innerWidth*(.5+.12*sin(chase*tau)*(layer-1)+side*(.055+(i*7%13)*.043)*scale)+sin(i+t)*7
    const y=focus+innerHeight*((i*13%23)/23-.54+(layer-1)*t*.36)*scale
    const size=(12+chase*21)*layer*scale
    bead.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) scale('+size/128+','+size/128*(1.3-.28*chase)+')'
    bead.style.opacity=(1-depth)*Math.min(1,layer)
    bead.style.filter='saturate(.4) brightness(1.4) blur('+(Math.abs(1-layer)*7+depth*15)+'px)'
   })
-  box.style.backgroundPosition='50% '+(chase*80)+'%'
+  box.style.backgroundPosition=(50+31*sin(tau*ease((t-.74)/4.96)))+'% '+(chase*80)+'%'
   box.style.backgroundSize='auto '+(172+depth*150)+'%'
   if(innerWidth>innerHeight*3)box.style.backgroundSize='cover'
 
@@ -100,6 +103,7 @@ drop.alt=''
 drop.src=texture
 if(!reduced&&!location.hash&&!scrollY)intro()
 ready()
+try{wetButtons(reduced)}catch(error){console.warn(error)}
 
 // Use the same centerline on devices without WebGL2.
 function software(canvas){
@@ -110,7 +114,7 @@ function software(canvas){
  stamp.width=stamp.height=256
  const brush=stamp.getContext('2d')
  let painted=false
- return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion,wrap,axes})=>{
+ return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
   const [w,h]=clear(c)
   if(!drop.naturalWidth)return
   if(!painted){
@@ -126,6 +130,7 @@ function software(canvas){
    }
    bead(x,y,radius)
    for(let i=0;i<parts.length;i+=3)bead(parts[i],parts[i+1],parts[i+2])
+   tint()
    return
   }
   c.save()
@@ -153,7 +158,7 @@ function software(canvas){
    for(let i=-110;i<=110;i++){
     const a=phase+PI*orbit*i/110,v=.59*fall*i/110
     const dx=orbit?path(a)*cos(a)-path(phase)*cos(phase):fall*(.023*sin(v*9-2*t)+.009*sin(v*21-3*t))
-    const dy=orbit?.81*(path(a)*sin(a)-path(phase)*sin(phase))-.16*dx:v
+    const dy=orbit?view.tilt*(path(a)*sin(a)-path(phase)*sin(phase))+view.bank*dx:v
     disc(x+scale*dx,y+scale*dy,radius*(1-orbit-fall)+scale*(orbit+fall)*(.036+.009*sin(a*3+v*12-t*2)))
    }
   }else{
@@ -167,6 +172,15 @@ function software(canvas){
    c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
   }else c.drawImage(stamp,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
   c.restore()
+  tint()
+  function tint(){
+   if(!view.tint)return
+   const gradient=c.createLinearGradient(0,0,w*.25,h)
+   const rgb=values=>'rgb('+values.map(v=>Math.round(v*255)).join(',')+')'
+   gradient.addColorStop(0,rgb(view.shallow));gradient.addColorStop(1,rgb(view.deep))
+   c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=.34*view.tint
+   c.fillStyle=gradient;c.fillRect(0,0,w,h);c.restore()
+  }
  }
 }
 function start(){
@@ -174,6 +188,7 @@ function start(){
  document.body.prepend(nature)
  const showers=surface($('footer'),'showers')
  const travel=$('.travel')
+ const chapterView=projectView($('.theater'),reduced)
  let canvas=add(document.body,'canvas','water-body')
  canvas.setAttribute('aria-hidden','true')
  root.before(canvas)
@@ -229,6 +244,7 @@ function start(){
  document.fonts.ready.then(measure)
  const leaves=[...document.querySelectorAll('#experience .leaf')]
  const models=leaves.map(makeLeaf)
+ const pointer=pointerWater(reduced)
  const footer=$('footer')
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
@@ -266,7 +282,7 @@ function start(){
  const nearby=new IntersectionObserver(async entries=>{
   if(!entries.some(e=>e.isIntersecting)||reduced)return
   nearby.disconnect()
-  try{simulate=(await import('./pond.js')).makePond(sea)}catch(error){console.warn(error)}
+  try{simulate=(await import('./pond.js?v=3')).makePond(sea)}catch(error){console.warn(error)}
   if(!simulate)backup()
   sea.addEventListener('webglcontextlost',backup,{once:true})
  },{rootMargin:'150% 0px'})
@@ -304,7 +320,7 @@ function start(){
    const u=.32+.68*slide
    const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
    const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0?1:0
-   const pt=models[i](t,r,u,load,amount)
+   const pt=models[i](t,r,u,load,amount,reduced?0:slide,pointer.kick(r,t))
    pt.y+=pt.radius*(-.33+.95*clamp((u-.89)/.11)**2)
    return pt
   })
@@ -320,7 +336,7 @@ function start(){
    x=mix(x,18,exit)
    y=mix(y,H*.44,exit)
   }
-  return {arrival,flight,x,y,active:first.active||second.active,radius:first.radius}
+  return {arrival,flight,x,y,active:first.active||second.active,radius:first.radius,strip:first.active?first.strip:second.strip}
  }
  function route(t){
   const W=innerWidth,H=innerHeight
@@ -359,8 +375,20 @@ function start(){
   const nearText=release*(1-enter)
   if(W<760)x=mix(x,W*.922,nearText)
   const leaf=canopy(t,H,lag,coast)
+  const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
+  chapterView(view,t,orbit,open,dt)
+  canvas.style.setProperty('--saturation',.5+.55*view.tint)
+  frameForest(nature,view)
+  if(!reduced && end.top<H){
+   const pivot=.395+.942/depth
+   for(const node of [sea,$('#pond-ripples')])if(node){
+    node.style.transformOrigin='50% '+(pivot*100)+'%'
+    node.style.transform='scale('+view.pond+')'
+   }
+  }
   const fall=leaf.arrival*(1-open)
   const track=fall*(1-coast)
+  view.clearDrop=fall
   const wrap=0,axes=[0,0,0,0]
   x=mix(x,leaf.x,fall)
   y=mix(y,leaf.y,fall)
@@ -372,9 +400,10 @@ function start(){
   if(W<760)size=mix(size,40,nearText)
   size=mix(size,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall)
   size=mix(size,end.height*.138/depth,coast)
+  size*=view.zoom
   if(clock<6.6){
    const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
-   x=mix(W*.5,x,reveal)
+   x=mix(W*(.5+.135*view.pan*view.macro),x,reveal)
    y=mix(H*(.08+.42*ease(clock/2.38)),y,reveal)
    size=mix(mix(12+21*ease((clock-.5)/1.8),Math.min(W*1.72,H*2.16),zoom),Math.min(W*.65,H*.72),back)*(1-reveal)+size*reveal
   }
@@ -385,9 +414,9 @@ function start(){
   }
   const angle=phase
   const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
-  const span=side*1.46
+  const span=side*1.46*view.zoom
   const centerX=ox+span*radial*cos(angle)
-  const centerY=oy+span*radial*(.81*sin(angle)-.16*cos(angle))
+  const centerY=oy+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
   // Keep the anchor on the arc's midpoint; shift the entire path as
   // the arc rolls back into the travelling drop.
   x=mix(x,centerX,orbit)
@@ -405,7 +434,9 @@ function start(){
   const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
   const motion=Math.atan2(velocityY,velocityX)
   if(visible(pool)||open>0)split(t,open,x-g.left,y-g.top,g,parts)
-  const asLens=track>.9||Math.max(orbit,bend,open)<.00001
+  const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
+  pointer.update({x,y,size,t,orbit,phase,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
+
   canvas.style.setProperty('--weight',track)
   canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
   canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
@@ -429,7 +460,7 @@ function start(){
   const opacity=(1-.12*nearText)*(1-handoff)
   canvas.style.opacity=leaf.active?0:opacity
   if(!asLens)render({
-   x,y,time:t,orbit,phase,fall:bend,split:open,parts,motion,quality,wrap,axes,
+   x,y,time:t,orbit,phase,fall:bend*(1-.8*fall),split:open,parts,motion,quality,wrap,axes,view,
    scale:mix(Math.min(W,850),span,orbit),
    radius:size*.42*(1-ease(open/.55))
   })
@@ -445,13 +476,17 @@ function start(){
    const offset=group-1
    const hubX=cx+offset*spacing*divide
    const hubY=cy+lift*divide*(offset===0?-.55:.35)
-   const px=mix(hubX,x,f)+offset*22*sin(PI*f)
-   const py=mix(hubY,y,f)+3.5*sin(t*1.35+i)*f-24*sin(PI*f)
-   node.style.transform='translate3d('+(px-x)+'px,'+(py-y)+'px,0) scale('+(.25+.75*f)+')'
+   let px=mix(hubX,x,f)+offset*22*sin(PI*f)
+   let py=mix(hubY,y,f)+3.5*sin(t*1.35+i)*f-24*sin(PI*f)
+   const arc=reduced?0:sin(PI*open)**2
+   const depth=1+arc*.21*offset
+   px=cx+(px-cx)*depth
+   py=cy+(py-cy)*(1-.41*arc)+arc*offset*48
+   node.style.transform='translate3d('+(px-x)+'px,'+(py-y)+'px,0) scale('+((.25+.75*f)*depth)+')'
    node.style.opacity=ease((f-.42)/.52)
    parts[i*3]=g.left+px
    parts[i*3+1]=g.top+py
-   parts[i*3+2]=mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
+   parts[i*3+2]=depth*mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
   }
  }
  let prev=-100

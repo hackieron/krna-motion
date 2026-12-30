@@ -3,6 +3,7 @@
 const {sin,cos,PI}=Math
 const clamp=n=>Math.max(0,Math.min(1,n))
 // Leave room in the viewport for the pendant cap below the tip.
+function streamLength(u,t,slip){return Math.min(u-.18,.37+.033*sin(1.63*t)+.048*slip)*clamp((u-.32)/.065)*clamp((1-u)/.04)}
 function horizontal(u){return -.15+1.105*u-.023*clamp((u-.75)*4)**2}
 function spine(u,bend,index){
  return .15+.34*u+.39*u*u-.082*clamp((u-.75)*4)**2+.041*sin(PI*u*2+index)*sin(PI*u)+bend*u*u
@@ -12,6 +13,8 @@ in vec2 grid;
 out vec2 uv;
 out vec3 pos;
 uniform float bend,twist,variant;
+uniform vec4 camera;
+uniform vec3 pivot;
 void main(){
  float u=grid.x,v=grid.y;
  float arc=sin(3.141593*u);
@@ -24,6 +27,12 @@ void main(){
  float x=-.023*tip*tip-.15+1.105*u-.28*side;
  float y=mid+side*(1.+.2*twist)+fold*.53;
  float z=fold+arc*.15+side*twist+.012*arc*exp(-abs(v)*39.);
+ vec3 eyeSpace=vec3(x*1.5,y,z)-pivot;
+ eyeSpace.xz=mat2(camera.x,camera.y,-camera.y,camera.x)*eyeSpace.xz;
+ eyeSpace.yz=mat2(camera.z,camera.w,-camera.w,camera.z)*eyeSpace.yz;
+ eyeSpace.xy*=1./(1.-eyeSpace.z*.32);
+ eyeSpace+=pivot;
+ x=eyeSpace.x/1.5;y=eyeSpace.y;z=eyeSpace.z;
  pos=vec3(x*1.5,-y,z);
  uv=vec2(u,.469+side*1.57);
  gl_Position=vec4(2.*x-1.,1.-2.*y,-z,1.);
@@ -120,7 +129,7 @@ void main(){
  vec4 under=sampleBlade((bead.xy+local*bead.z)/size);
  float shadow=bell((p-vec2(-.08,.45))*vec2(.87,1.14),1.6);
  float caustic=bell((p-vec2(-.21,.91))*vec2(.36,1.),39.);
- vec3 ground=under.rgb*(1.-.94*shadow)+vec3(.84,.94,.55)*caustic*.65;
+ vec3 ground=under.rgb*(1.-.94*shadow)+under.rgb*1.65*caustic*.65;
  float mask=1.-smoothstep(1.-aa,1.+aa,r);
  if(mask==0.){
   color=vec4(ground,under.a);return;
@@ -135,16 +144,35 @@ void main(){
  vec3 transmitted=mix(textureLod(forest,.5-.35*p,2.).rgb,leaf.rgb,leaf.a);
  float f=.021+.979*pow(1.-n.z,5.);
  float backlight=smoothstep(.15,.94,p.y-.25*p.x);
- vec3 c=transmitted*(.51+.73*backlight)+sky*(.44+.52*f);
- c=mix(c,sky*1.6+vec3(.53,.59,.57),f);
+ vec3 c=transmitted*(.78+.38*backlight)+sky*(.19+.6*f);
+ c=mix(c,sky*1.6+vec3(.57),f);
  vec2 light=vec2(.36*mirror+.08*sin(clock),-.65);
  float sparkle=bell(p-light,135.)+bell(p-light-vec2(.12,.076),410.);
  float windowLight=bell((p-light)*vec2(.56,1.),14.);
  float rim=exp(-abs(r-.941)*49.)*(.32+.27*abs(p.y));
  c+=vec3(.97,1.,.99)*(sparkle*2.1+windowLight*.45+rim);
- c+=vec3(.94,1.,.72)*bell((p-vec2(-.32*mirror,.68))*vec2(.52,1.),50.)*.68;
- color=vec4(mix(ground,c,mask),mix(under.a,1.,mask));
+ c+=vec3(1.)*bell((p-vec2(-.32*mirror,.68))*vec2(.52,1.),50.)*.68;
+ color=vec4(mix(ground,c,mask),mix(under.a,mix(.76+.24*f,1.,leaf.a),mask));
 }`
+// Project attachment points with exactly the same camera as the leaf mesh.
+function rig(u,bend,twist,index,slide){
+ const move=sin(PI*slide)
+ const azimuth=(index?-.34:.37)*move
+ const elevation=(index?.63:-.48)*move
+ const camera=[cos(azimuth),sin(azimuth),cos(elevation),sin(elevation)]
+ const pivot=[horizontal(u)*1.5,spine(u,bend,index),sin(PI*u)*.162]
+ function project(k,side=0,v=0){
+  const [a,b,c,d]=camera
+  const arc=sin(PI*k)
+  const fold=arc*(.032*Math.abs(v)+.053*v*v+.013*cos(41*k-5*Math.abs(v))*Math.abs(v))
+  const x=(horizontal(k)-.28*side)*1.5-pivot[0]
+  const y=spine(k,bend,index)+side*(1+.2*twist)+.53*fold-pivot[1]
+  const z=fold+arc*.15+side*twist+.012*arc*Math.exp(-39*Math.abs(v))-pivot[2]
+  const depth=b*x+a*z,zoom=1/(1-.32*(d*y+c*depth))
+  return [(pivot[0]+(a*x-b*z)*zoom)/1.5,pivot[1]+(c*y-d*depth)*zoom]
+ }
+ return {camera,pivot,project}
+}
 function droplets(gl,index){
  const prog=gl.createProgram()
  for(const [kind,src] of [[gl.VERTEX_SHADER,capVertex],[gl.FRAGMENT_SHADER,capFragment]]){
@@ -163,7 +191,7 @@ function droplets(gl,index){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  let previous=0
  const dots=[[.23,.5,.014],[.264,.59,.006],[.37,-.39,.009],[.51,.63,.019],[.472,.69,.005],[.71,-.57,.012],[.81,.37,.007],[.56,-.68,.005]]
- return (w,h,bend,twist,u,t,amount,radius,slip)=>{
+ return (w,h,bend,twist,u,t,amount,radius,slip,rig)=>{
   gl.useProgram(prog)
   gl.activeTexture(gl.TEXTURE2)
   if(previous!==w)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
@@ -183,12 +211,13 @@ function droplets(gl,index){
   for(const [a,v,r] of dots){
    const k=index?1.025-a:a
    const side=v*sin(PI*k)**.77*(.42-.23*k)*(.92+.07*sin(7*k+index))
-   draw(w*(horizontal(k)-.28*side),h*(spine(k,bend,index)+side*(1+.2*twist)),r*w,.03)
+   const pt=rig.project(k,side,v)
+   draw(w*pt[0],h*pt[1],r*w,.03)
   }
   if(amount>0){
    const hang=clamp((u-.89)/.11)
    const x=w*horizontal(u),y=h*spine(u,bend,index)+radius*(-.33+.95*hang*hang)
-   const length=Math.min(u-.18,.37+.033*sin(1.63*t)+.048*slip)*clamp((u-.32)/.065)*clamp((1-u)/.04)
+   const length=streamLength(u,t,slip)
    const r=radius*(1-.34*clamp(length/.28))
    if(length>.003){
     const strip=[]
@@ -196,8 +225,9 @@ function droplets(gl,index){
      const a=j/12,k=u-length*a
      const pulse=sin(17*a+3.7*t)
      const width=(.54+.092*pulse+.049*sin(35*a+6*t))*(1-.68*a)
-     const dy=(h*spine(k,bend,index)-y)/r-.19+.087*sin(11*a+2.7*t)+.046*pulse
-     strip.push((w*horizontal(k)-x)/r,dy,width)
+     const pt=rig.project(k)
+     const dy=(h*pt[1]-y)/r-.19+.087*sin(11*a+2.7*t)+.046*pulse
+     strip.push((w*pt[0]-x)/r,dy,width)
     }
     gl.uniform3fv(loc('stream[0]'),strip)
     gl.uniform2f(loc('tail'),-strip[36],Math.max(0,-strip[37]))
@@ -250,15 +280,17 @@ function mesh(canvas,index){
  gl.uniform1f(loc('variant'),index)
  const water=droplets(gl,index)
  let width=0
- return (rect,bend,twist,contact,wet,t,amount,slip)=>{
+ return (rect,bend,twist,contact,wet,t,amount,slip,view)=>{
   if(ready<2||gl.isContextLost())return false
   const w=Math.min(1600,Math.round(rect.width*Math.min(2,devicePixelRatio*1.25)))
   if(width!==w){canvas.width=width=w;canvas.height=Math.round(w/1.5);gl.viewport(0,0,w,canvas.height)}
   gl.useProgram(program)
+  gl.uniform4fv(loc('camera'),view.camera)
+  gl.uniform3fv(loc('pivot'),view.pivot)
   for(const [key,val] of Object.entries({bend,twist,contact,wet}))gl.uniform1f(loc(key),val)
   gl.clear(gl.COLOR_BUFFER_BIT)
   gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_SHORT,0)
-  water(w,canvas.height,bend,twist,contact,t,amount,w*dropRadius(rect.width)/rect.width,slip)
+  water(w,canvas.height,bend,twist,contact,t,amount,w*dropRadius(rect.width)/rect.width,slip,view)
   return true
  }
 }
@@ -315,7 +347,7 @@ export function makeLeaf(el,index){
  const canvas=el.querySelector('canvas')
  let deflection=0,velocity=0,priorLoad=0
  let draw,started=false,gpu=false,prevU=.32,lastTime=0,slip=0
- return (t,rect,u,load,amount)=>{
+ return (t,rect,u,load,amount,slide,kick)=>{
   const dt=Math.max(.001,t-lastTime)
   slip+=(clamp(Math.abs(u-prevU)/dt)-slip)*(1-Math.exp(-dt*11))
   prevU=u;lastTime=t
@@ -342,15 +374,24 @@ export function makeLeaf(el,index){
    }
   }
   priorLoad=force
-  const bend=.022*sin(1.37*t+index*2)+.009*cos(2.16*t)+.042*deflection
+  const bend=.018*kick+.022*sin(1.37*t+index*2)+.009*cos(2.16*t)+.042*deflection
   const twist=.26+.19*sin(t*.85+index*2.5)
+  const view=rig(u,bend,twist,index,slide)
   if(near){
-   const ok=draw?.(rect,bend,twist,u,load,t,amount,slip)
+   const ok=draw?.(rect,bend,twist,u,load,t,amount,slip,view)
    active=gpu&&ok&&amount>0
    el.classList.toggle('painted',!!ok)
    if(!ok)el.style.setProperty('--bend',bend*30+'deg')
   }
   const x=horizontal(u)
-  return {active,radius:dropRadius(rect.width),x:rect.left+rect.width*(index?1-x:x),y:rect.top+rect.height*spine(u,bend,index)}
+  const strip=[]
+  if(active){
+   const length=streamLength(u,t,slip)
+   for(let i=0;i<=22;i++){
+    const pt=view.project(u-length*i/22)
+    strip.push([rect.left+rect.width*(index?1-pt[0]:pt[0]),rect.top+rect.height*pt[1]-dropRadius(rect.width)*.17,dropRadius(rect.width)*(i===0 ? .71 :.33-.21*i/22)])
+   }
+  }
+  return {active,strip,radius:dropRadius(rect.width),x:rect.left+rect.width*(index?1-x:x),y:rect.top+rect.height*spine(u,bend,index)}
  }
 }
