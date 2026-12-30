@@ -6,7 +6,7 @@ the camera move. Both Experience entries are always expanded. The static fallbac
 and project gallery remain in place.
 
 Water.blend packs the landscape and the Cycles mesh animation. To regenerate
-the frames from the project root, make /tmp/water2, run blender -b -P water.py
+the frames from the project root, make /tmp/bead3, run blender -b -P water.py
 and then python encode.py with Pillow. The animated WebP loops independently
 of scrolling. The browser combines those frames with WebGL surface shading
 (liquid.js), Canvas rain, ripple and split effects, and CSS glass layers.
@@ -56,3 +56,9 @@ The gallery water canvas sits above the screenshot, with a transparent
 cutout above the contact line. Immersion comes from the difference between
 the current image bounds and the water plane. Contact starts the wave
 packet and spray. Zoom removes the surface and reveals the entire image.
+
+Rain Bead uses an oblate Blender mesh with ten animated shape keys.
+The lens shader adds view-dependent lighting during close-ups. camera.js
+uses scroll thresholds with hysteresis and a timed return so stationary
+scroll positions never hold the page in the transition. Reduced motion
+bypasses the crossings. The pool waits for the camera before impact.

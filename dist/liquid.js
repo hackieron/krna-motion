@@ -49,6 +49,42 @@ void main(){
  vec2 p=(px-anchor)/scale;
  float t=time;
  float w=radius/scale;
+ // The Cycles lens contains the crown, compressed base and inverted
+ // canopy. Tilt the viewing rays as the camera travels around it.
+ float bead=(1.-smoothstep(.0,.16,max(orbit,split)));
+ if(bead>.0&&w>.00001&&wrap==0.){
+  float osc=.026*sin(t*3.08)+.009*sin(6.16*t+.4);
+  vec2 q=p/w;
+  q.x/=1.+osc;
+  q.y=(q.y-.035)*(1.+osc)*(1.+osc)+.035;
+  q.x+=.012*q.y*sin(t*3.)+.014*sin(pitch)*q.y;
+  vec2 lensUV=.5+q/2.38;
+  vec4 body=textureLod(lens,clamp(lensUV,.001,.999),max(0.,log2(720./max(1.,2.38*radius))));
+  if(bead>.999){
+   if(body.a<.003)discard;
+   vec2 local=vec2(q.x,-(q.y-.025)/.81);
+   local.x*=1.+.056*local.y;
+   float z=sqrt(max(.0001,1.-dot(local,local)));
+   vec3 normal=normalize(vec3(local.x,local.y*1.18,z));
+   vec3 ray=reflect(vec3(0,0,-1),normal);
+   vec3 reflected=world(ray);
+   vec3 transmitted=world(normalize(2.*refract(vec3(0,0,-1),normal,1./1.333)+vec3(0,0,1)));
+   vec2 bank=clamp(.5+vec2(.46,-.46)*reflected.xy,.01,.99);
+   vec3 canopy=textureLod(woodland,bank,1.2).rgb;
+   vec3 trees=textureLod(woodland,clamp(.5+vec2(.39,-.4)*transmitted.xy,.005,.995),1.3).rgb;
+   float edge=.02+.98*pow(1.-normal.z,5.);
+   float shine=pow(max(0.,dot(reflected,normalize(vec3(.4,.73,.53)))),96.);
+   // Preserve the bright sky under the crown and darken the transmitted
+   // shadows. The sky highlight travels in world space as the view banks.
+   float sky=pow(max(0.,-normal.y),4.)*smoothstep(.16,.56,normal.z);
+   vec3 light=mix(pow(body.rgb,vec3(1.26)),trees,.11+.18*macro);
+   light+=vec3(.75,.86,.98)*sky*.54;
+   light+=canopy*(.08+.41*edge+.1*macro)+vec3(.82,.95,1.)*(.19*edge+.82*shine);
+   light=mix(light,mix(shallow,deep,.5+.45*q.y)*(.32+.65*length(light)),.25*tint);
+   color=vec4(light,body.a);
+   return;
+  }
+ }
  float d=length(p);
  float activeShape=max(orbit,fall);
  vec2 flow=p;
@@ -105,7 +141,7 @@ void main(){
   d=max(0.,field+w);
   flow=px/scale;
  }
- if(d>w+.028)discard;
+ if(bead==0.&&d>w+.028)discard;
  float ripple=noise(flow*13.+.28*t);
  float fine=noise(flow*39.-t*.36+vec2(ripple*.65));
  float grit=noise(flow*82.+fine*.48);
@@ -116,7 +152,7 @@ void main(){
  float z=sqrt(max(.0000001,surface*surface-d*d))+detail*(.0028*ripple+.0008*fine);
  // Convert the projected height gradient back to physical slope.
  vec2 slope=vec2(dFdx(z),dFdy(z))*scale*resolution/screen;
- if(edge< -aa)discard;
+ if(bead==0.&&edge< -aa)discard;
  vec3 n=normalize(vec3(-slope,1.));
  vec3 v=vec3(0.,0.,1.);
  vec3 ref=world(reflect(-v,n));
@@ -152,7 +188,12 @@ void main(){
   water+=vec3(.55*fresnel+1.8*pow(sun,55.));
   color=mix(color,vec4(water,(.71+.29*fresnel)*smoothstep(-aa,aa,edge)),clearDrop);
  }
- if(macro>.0001)color=vec4(mix(glass.rgb,result,.76*macro),glass.a);
+ if(bead>0.){
+  vec2 q=p/max(w,.00001);
+  q.y=(q.y-.035)*(1.+.052*sin(3.08*t))+.035;
+  vec4 model=texture(lens,clamp(.5+q/2.38,.001,.999));
+  color=mix(color,model,bead);
+ }
 }`
 export function liquid(canvas){
  let last=null
@@ -200,7 +241,7 @@ export function liquid(canvas){
  }
  const forest=plate('weather0.webp'),woodland=plate('woodland.webp')
  const projects=[0,1,2].map(i=>plate('product-'+i+'.webp'))
- const lens=plate('still.webp')
+ const lens=plate('still.webp?v=2')
  gl.uniform1i(loc('project'),1)
  gl.uniform1i(loc('lens'),2)
  gl.uniform1i(loc('woodland'),3)
