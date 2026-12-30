@@ -1,3 +1,4 @@
+import {decay,pace} from './motion.js?v=1'
 // Share a single WebGL context among the controls. A displaced surface
 // mesh gives each control a rounded meniscus and propagating capillary waves.
 const vertex=`#version 300 es
@@ -94,7 +95,10 @@ export function wetButtons(reduced){
  function draw(now){
   frame=0
   if(!visible.size)return
-  if(now-last<(document.documentElement.classList.contains("economy")?48:16)&&!reduced){request();return}
+  pace.sample(now)
+  const economy=document.documentElement.classList.contains("economy")
+  if(!reduced&&now-last<pace.spacing(economy?20:60)-pace.period*.5){request();return}
+  const dt=Math.min(.1,(now-last)*.001)
   last=now
   let width=0,height=0
   const tiles=[]
@@ -112,7 +116,7 @@ export function wetButtons(reduced){
   }
   gl.clear(gl.COLOR_BUFFER_BIT)
   for(const {data,w,h,top} of tiles){
-   data.hover=reduced?0:data.hover+.16*(data.over-data.hover)
+   data.hover=reduced?0:data.hover+decay(10.5,dt)*(data.over-data.hover)
    const age=Math.min(3,Math.max(0,(now-data.start)*.001))
    gl.viewport(0,height-top-h,w,h)
    gl.uniform2f(uniforms.bounds,w-24,h-24)

@@ -1,7 +1,10 @@
-import {controls} from './buttons.js'
+import {makeSlosh} from './slosh.js?v=1'
+import {decay,pace} from './motion.js?v=1'
+import {controls} from './buttons.js?v=3'
+import {ringAt} from './hero.js?v=4'
 // Hit test the simulated surface rather than the rectangular canvas.
 function surface(s,x,y){
- const {leaf,parts,open,orbit,phase,span,view,t}=s
+ const {leaf,strips,ring}=s
  let best=30,target
  function check(cx,cy,r){
   const d=Math.hypot(x-cx,y-cy),gap=d-r
@@ -11,54 +14,34 @@ function surface(s,x,y){
   target={x:cx+(x-cx)*k,y:cy+(y-cy)*k,gap}
  }
  if(leaf.active)for(const pt of leaf.strip)check(...pt)
- else if(open>.02){
-  for(let i=0;i<parts.length;i+=3)check(parts[i],parts[i+1],parts[i+2])
-  if(open<.55)check(s.x,s.y,s.size*.4*(1-open/.55))
- }else if(orbit>.001){
-  function at(a){
-   const r=span*(.303+orbit*(.025*Math.sin(3*a-1.71*t)+.015*Math.sin(5*a-2.3*t)))
-   return [r*Math.cos(a),r*(view.tilt*Math.sin(a)+view.bank*Math.cos(a))]
+ else if(ring){
+  for(let i=0;i<150;i++){
+   const [cx,cy,r]=ringAt(i/150*Math.PI*2,ring)
+   check(ring.x+cx,ring.y+cy,r)
   }
-  const [ox,oy]=at(phase)
-  for(let i=-90;i<=90;i++){
-   const a=phase+Math.PI*orbit*i/90,[dx,dy]=at(a)
-   const w=span*(.036+.013*Math.sin(3*a-2.6*t)+.007*Math.cos(5*a-t))
-   check(s.x+dx-ox,s.y+dy-oy,s.size*.42+(w-s.size*.42)*Math.sqrt(orbit))
-  }
- }else if(s.opacity>.2)check(s.x,s.y,s.size*.41)
+ }else if(s.opacity>.2)for(const pt of strips)check(...pt)
+ if(s.sheet&&x>s.sheet.left&&x<s.sheet.right&&y>s.sheet.top&&y<s.sheet.bottom)return {x,y,gap:-6}
  if(y>s.pond&&s.pond<innerHeight)return {x,y,gap:-6}
  return target
 }
-export function pointerWater(reduced){
- let control,impact,scene,x=0,y=0,join=0,last=0,frame=0,dx=0,dy=0
- const noop={kick:()=>0,update:()=>{}}
- if(reduced)return noop
- const root=document.documentElement
- const canvas=document.createElement('canvas')
- canvas.id='water-pointer'
- canvas.setAttribute('aria-hidden','true')
+// The normal cursor stays over these.
+const plain='input,textarea,[contenteditable],dialog,video,.viewer,.dive'
+// How much to hold back for reading: fully over paragraphs, partly over links.
+function quiet(node){
+ const text=node?.closest?.('p,li,dd,blockquote,figcaption,.flow-panel')
+ if(text&&(text.matches('.flow-panel')||text.textContent.trim().length>40))return 1
+ return node?.closest?.('a,button,label')?.matches(':not(.focus-project)')?.5:0
+}
+// The simple drop, for browsers without WebGL 2 or while its context is lost.
+function simple(canvas){
  const c=canvas.getContext('2d')
- if(!c)return noop
+ if(!c)return
  canvas.width=canvas.height=288
  c.scale(2,2)
- document.body.append(canvas)
- const fine=matchMedia('(any-pointer:fine)')
- function hide(){
-  root.classList.remove('water-mouse')
-  canvas.hidden=true
-  join=0
-  cancelAnimationFrame(frame);frame=0
- }
- hide()
- function paint(now){
-  const dt=Math.min(.06,(now-last)*.001)
-  last=now
-  const q=control?.isConnected?{x,y,gap:-8}:scene&&surface(scene,x,y)
-  const goal=q?Math.max(0,Math.min(1,(24-q.gap)/24)):0
-  join+=(goal-join)*(1-Math.exp(-dt*21))
-  if(q){dx=q.x-x;dy=q.y-y}
-  const view=scene?.view
+ return ({x,y,dx,dy,join,view})=>{
+  canvas.style.transform='translate3d('+(x-72)+'px,'+(y-72)+'px,0)'
   const tint=view?.tint||0
+  canvas.style.filter=tint<.01?'grayscale(1)':'none'
   const rgb=(color,grey)=>color.map(v=>Math.round(grey*(1-tint)+v*255*tint)).join(',')
   const light=rgb(view?.shallow||[1,1,1],232)
   const dark=rgb(view?.deep||[1,1,1],74)
@@ -90,19 +73,118 @@ export function pointerWater(reduced){
   c.fillStyle=g;c.fill()
   c.strokeStyle='rgba('+light+',.94)';c.lineWidth=.85;c.stroke()
   c.restore()
-  frame=requestAnimationFrame(paint)
  }
+}
+export function pointerWater(reduced){
+ let control,impact,scene,x=0,y=0,frame=0,last=0,moved=0,here=false
+ // join: 0 free, 1 inside other water. calm: 1 over text. They follow goals.
+ let join=0,goal=0,gap=30,dx=0,dy=0,calm=0,hush=0,idle=1,tint=0
+ // Look again at what is under a still pointer until this time.
+ let look=0,looked=0
+ const noop={kick:()=>0,update:()=>{}}
+ if(reduced)return noop
+ const root=document.documentElement
+ const fine=matchMedia('(any-pointer:fine)')
+ function layer(id){
+  const canvas=document.createElement('canvas')
+  canvas.id=id;canvas.className='water-pointer'
+  canvas.setAttribute('aria-hidden','true')
+  document.body.append(canvas)
+  return canvas
+ }
+ // Both are made at the first mouse move, so touch devices never pay.
+ let slosh,drop,sloshLayer,dropLayer
+ function make(){
+  sloshLayer=layer('water-pointer')
+  slosh=makeSlosh(sloshLayer)
+  if(!slosh){sloshLayer.remove();fallback();return}
+  // A resting drop has to notice that its picture is gone, or back.
+  for(const kind of ['lost','restored'])sloshLayer.addEventListener('webglcontext'+kind,wake)
+ }
+ function fallback(){
+  if(drop!==undefined)return
+  dropLayer=layer('water-drop')
+  drop=simple(dropLayer)||null
+ }
+ function hide(){
+  if(!here&&!frame)return
+  here=false
+  root.classList.remove('water-mouse')
+  cancelAnimationFrame(frame);frame=0
+ }
+ const colour=()=>document.getElementById('opening')?Math.min(1,(scene?.view.tint||0)*3):1
+ function begin(){
+  // A fresh arrival: nothing carries over from where the pointer left.
+  join=0;gap=30;calm=hush;idle=1;last=0;tint=colour()
+  slosh?.reset()
+  here=true
+ }
+ function wake(){if(here&&!frame)frame=requestAnimationFrame(paint)}
+ function settleOn(node){
+  if(node?.closest?.(plain)){hide();return false}
+  control=node?.closest?.(controls)
+  hush=quiet(node)
+  return true
+ }
+ function reach(){
+  const q=control?.isConnected?{x,y,gap:-8}:scene&&surface(scene,x,y)
+  goal=q?Math.max(0,Math.min(1,(24-q.gap)/24)):0
+  return q
+ }
+ function paint(now){
+  frame=0
+  if(!here)return
+  pace.sample(now)
+  // Every refresh up to 165 Hz, since this stands in for the real cursor.
+  if(last&&now-last<pace.spacing(pace.economy?60:90)-pace.period*.5){wake();return}
+  const elapsed=last?(now-last)*.001:1/60
+  last=now
+  const dt=Math.min(.06,elapsed)
+  const q=reach()
+  join+=(goal-join)*decay(21,dt)
+  // Quick to calm down, slow to start again, so gaps between lines stay calm.
+  calm+=(hush-calm)*decay(hush>calm?14:2.5,dt)
+  // Colourless like the rain during the opening, coloured ever after.
+  tint+=(colour()-tint)*decay(5,dt)
+  if(q){const k=join<.05?1:decay(30,dt);dx+=(q.x-x-dx)*k;dy+=(q.y-y-dy)*k;gap+=(q.gap-gap)*k}
+  // At rest the slow wobble dies down, then drawing stops.
+  idle=now-moved<1400?idle+(1-idle)*decay(6,dt):idle*Math.exp(-2.2*dt)
+  const live=slosh?.ready(),state={x,y,dx,dy,join,view:scene?.view}
+  if(!live&&slosh?.lost)fallback()
+  const lively=live||drop
+  if(live){
+   const l=Math.hypot(dx,dy)||1,far=Math.max(0,gap)+3
+   const busy=slosh.step({x,y,dt:elapsed,idle,calm,join:control?1:join,shrink:control?.66:.46,tint,
+    // A bulge on the other water that a neck grows from, gone once inside.
+    reach:join>.02&&join<.98&&!control?{x:x+dx/l*far,y:y+dy/l*far,r:9*Math.min(1,join*3)*Math.sqrt(1-join),pinch:.8*(1-join)}:null,
+    sharp:Math.max(.75,Math.min(1.5,devicePixelRatio||1)*Math.min(1,Math.ceil(pace.quality*5)/5)),most:pace.economy?12:24})
+   if(!busy&&idle<.02&&Math.abs(goal-join)<.004&&(goal<=0||goal>=1)&&Math.abs(hush-calm)<.004)return rest()
+  }else if(drop)drop(state)
+  if(lively){
+   sloshLayer.hidden=!live
+   if(dropLayer)dropLayer.hidden=!!live
+   root.classList.add('water-mouse')
+  }else root.classList.remove('water-mouse')
+  // Without a drop to draw, the normal cursor stays.
+  if(drop===null&&(!slosh||slosh.lost))return
+  if(!live&&drop&&!join&&!goal&&now-moved>200)return rest()
+  wake()
+ }
+ function rest(){last=0}
  addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse'||!fine.matches||e.target.closest?.('input,textarea,[contenteditable],dialog,video,.viewer'))return hide()
-  control=e.target.closest?.(controls)
+  if(e.pointerType!=='mouse'||!fine.matches)return hide()
+  if(!settleOn(e.target))return
+  if(!slosh&&drop===undefined)make()
   x=e.clientX;y=e.clientY
-  canvas.style.transform='translate3d('+(x-72)+'px,'+(y-72)+'px,0)'
-  canvas.hidden=false
-  root.classList.add('water-mouse')
-  if(!frame)frame=requestAnimationFrame(paint)
+  moved=performance.now()
+  if(!here)begin()
+  wake()
  },{passive:true})
  addEventListener('pointerout',e=>{if(!e.relatedTarget)hide()})
  addEventListener('blur',hide)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()})
+ // Scrolling and clicks change what is under a still pointer.
+ for(const kind of ['scroll','click'])addEventListener(kind,()=>{look=performance.now()+1500},{passive:true,capture:true})
  addEventListener('pointerdown',e=>{
   if(e.button!==0)return
   const x=e.clientX,y=e.clientY
@@ -119,7 +201,7 @@ export function pointerWater(reduced){
    document.body.append(wave)
    setTimeout(()=>wave.remove(),1100)
   }
-  for(const el of document.querySelectorAll('nav a,main h2,.role-copy>*,.pearl i,.stack-line,footer a,button')){
+  for(const el of document.querySelectorAll('nav a,main h2,.role-copy>*,.flow-stage li i,.flow-tools li,.stack-line,footer a,button')){
    const r=el.getBoundingClientRect()
    if(r.bottom<0||r.top>innerHeight||!r.width)continue
    const a=r.left+r.width/2-x,b=r.top+r.height/2-y,d=Math.hypot(a,b)
@@ -130,7 +212,16 @@ export function pointerWater(reduced){
  },{passive:true})
  return {update:s=>{
   scene=s
-  canvas.style.filter=s.view.tint<.01?'grayscale(1)':'none'
+  if(!here)return
+  const now=performance.now()
+  if(now-looked<120)return
+  looked=now
+  if(now<look&&!settleOn(document.elementFromPoint(x,y)))return
+  // The water moves by itself, so a resting drop may have to join it.
+  if(!frame){
+   reach()
+   if(Math.abs(goal-join)>.01||hush!==calm&&Math.abs(hush-calm)>.01)wake()
+  }
  },kick:(r,t)=>{
   if(!impact)return 0
   const dt=t-impact.time-Math.hypot(r.left+r.width*.5-impact.x,r.top+r.height*.5-impact.y)/1900

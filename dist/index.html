@@ -21,20 +21,26 @@
     <link rel="preload" href="./assets/inter-latin-wght-normal-B-_oQOMI.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="./mark.svg" />
     <title>Kier Russel Albania — Full Stack Developer</title>
-    <link rel="preload" href="./weather0.webp" as="image">
     <script>
       if (new URLSearchParams(location.search).get('performance') === 'lite') {
         document.documentElement.classList.add('lite', 'economy')
+      } else if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // The sky of the opening, which only plays here.
+        document.head.append(Object.assign(document.createElement('link'), {rel: 'preload', href: './weather0.webp', as: 'image'}))
       }
     </script>
-    <link rel="stylesheet" href="./rain.css?v=12">
-    <script type="module" src="./assets/index-water.js"></script>
-    <script type="module" src="./rain.js?v=23"></script>
+    <link rel="stylesheet" href="./rain.css?v=15">
+    <script type="module" src="./assets/index-water.js?v=3"></script>
+    <script type="module" src="./rain.js?v=31"></script>
+    <script type="module" src="./form.js?v=1"></script>
+    <script type="module" src="./bar.js?v=1"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BiwJYmu8.css">
-    <link rel="stylesheet" href="./forest.css?v=4">
+    <link rel="stylesheet" href="./forest.css?v=10">
     <link rel="stylesheet" href="./surface.css?v=2">
     <link rel="stylesheet" href="./mist.css">
-    <link rel="stylesheet" href="./ink.css?v=3">
+    <link rel="stylesheet" href="./ink.css?v=5">
+    <link rel="stylesheet" href="./hero.css?v=4">
+    <link rel="stylesheet" href="./stack.css?v=1">
     <style>
       #portfolio-summary {
         max-width: 42rem;
@@ -48,6 +54,10 @@
       body #root #portfolio-summary h2 { font-size: 1.6rem; margin: 1.3em 0 .5em; }
       body #root #portfolio-summary h1 { font-size: clamp(2rem,7vw,4rem); margin: .45em 0; }
       #portfolio-summary p { margin: .8em 0; }
+      #portfolio-summary form { max-width: 30rem; }
+      #portfolio-summary label { display: block; margin-bottom: .3em; }
+      #portfolio-summary :is(input, textarea):not([type=checkbox]) { box-sizing: border-box; width: 100%; padding: .7em .9em; font: inherit; color: white; background: #14191c; border: 1px solid #7d9296; border-radius: 10px; }
+      #portfolio-summary .send { padding: .7em 1.6em; font: inherit; color: #04120f; background: #6df1be; border: 0; border-radius: 2em; cursor: pointer; }
       @media (scripting: enabled) {
         #portfolio-summary { animation: show-summary 0s 2s backwards; }
         @keyframes show-summary { from { visibility: hidden; } }
@@ -66,6 +76,16 @@
         <p><a href="https://github.com/hackieron/inventory-app">Personal Inventory App</a> tracks items and who has borrowed them.</p>
         <p><a href="https://github.com/hackieron/DateMate">DateMate</a> helps people discover places and plan outings together.</p>
         <h2>Let’s talk</h2>
+        <form id="contact-form" action="https://api.web3forms.com/submit" method="POST" accept-charset="utf-8">
+          <input type="hidden" name="access_key" value="97301cac-1fa3-4ef3-8e44-830609b17a3c">
+          <input type="hidden" name="subject" value="New message from your portfolio">
+          <input type="checkbox" name="botcheck" class="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+          <p class="field"><label for="contact-name">Name</label><input id="contact-name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="120" required><small class="wrong" id="contact-name-wrong"></small></p>
+          <p class="field"><label for="contact-email">Email</label><input id="contact-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" autocapitalize="none" placeholder="you@example.com" maxlength="200" required><small class="wrong" id="contact-email-wrong"></small></p>
+          <p class="field words"><label for="contact-message">Message</label><textarea id="contact-message" name="message" rows="4" autocomplete="off" placeholder="I’d like to build…" maxlength="5000" required></textarea><small class="wrong" id="contact-message-wrong"></small></p>
+          <p class="note" role="status" aria-live="polite"></p>
+          <button class="send" type="submit"><span>Send</span> <b aria-hidden="true">↗</b></button>
+        </form>
         <a href="mailto:albaniakier@gmail.com">albaniakier@gmail.com</a> ·
         <a href="https://github.com/hackieron">GitHub</a> ·
         <a href="https://www.linkedin.com/in/krnalbania/">LinkedIn</a> ·
@@ -73,5 +93,9 @@
         <a href="https://www.facebook.com/share/1AJL1fC3eV/">Facebook</a>
       </article>
     </div>
+    <script>
+      // form.js moves this form into the contact section once the app is drawn.
+      window.contactForm = document.getElementById('contact-form')
+    </script>
   </body>
 </html>

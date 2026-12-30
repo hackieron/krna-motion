@@ -1,0 +1,46 @@
+<!doctype html><meta charset=utf8><style>
+@font-face{font-family:Soft;src:url(../dist/soft.woff2);font-weight:300 700}@font-face{font-family:Ed;src:url(../dist/editorial.woff2);font-style:italic}
+*{box-sizing:border-box;margin:0}html{background:#020909}body{width:1600px;height:900px;overflow:hidden;background:#04100f;color:#f1f7f5;font-family:Soft;font-weight:300;position:relative}
+.l,canvas{position:absolute;inset:0;width:1600px;height:900px}
+.bg{background:url(../dist/woodland.webp) center/cover;filter:blur(13px) brightness(.62) saturate(.72);inset:-30px;width:auto;height:auto}
+.mist{background:radial-gradient(ellipse 60% 45% at 72% 38%,#8fd8c63d,transparent 70%),radial-gradient(ellipse 80% 22% at 40% 72%,#a9d9cf22,transparent),linear-gradient(90deg,#020b0be0,#020b0b66 48%,transparent 75%),linear-gradient(transparent 60%,#010808d0)}
+nav{position:absolute;left:110px;right:110px;top:40px;display:flex;align-items:center;font-size:17px;gap:46px;font-weight:430}nav img{width:62px;margin-right:auto}nav b{font-weight:430;border:1px solid #ffffff50;border-radius:40px;padding:11px 24px;background:#ffffff12;margin-left:auto}
+h1{font-weight:300;letter-spacing:-.055em;text-transform:uppercase;font-size:104px;line-height:1.04}
+.btn{display:inline-block;border-radius:50px;padding:16px 32px;font-size:18px;font-weight:430;background:linear-gradient(#d6fff02e,#6fd1b021 45%,#c9ffee3d);border:1px solid #d9fff266;box-shadow:inset 0 1px 1px #fff9,inset 0 -8px 16px #8ff0d022,0 14px 30px #0006}
+.card{position:absolute;left:962px;top:262px;width:400px;height:372px;border-radius:34px;transform:perspective(1500px) rotateY(-9deg) rotate(1.5deg);background:linear-gradient(135deg,#e8fff62e,#0c2a2526 45%,#c8fff01c);border:1px solid #e9fff552;backdrop-filter:blur(14px);box-shadow:inset 1px 1px 1px #ffffff90,0 40px 70px #0008}
+.lap{position:absolute;left:918px;top:215px;width:486px;filter:brightness(.98) saturate(.9) drop-shadow(0 26px 22px #000a)}
+.sh{position:absolute;left:970px;top:566px;width:390px;height:46px;background:#000b;filter:blur(20px);border-radius:50%}
+
+.bg{filter:blur(3.5px) brightness(.60) saturate(.8)}
+.mist{background:radial-gradient(ellipse 60% 45% at 74% 34%,#6fc6d833,transparent 70%),linear-gradient(90deg,#020a10d0,#020a1055 46%,transparent 75%),linear-gradient(transparent 62%,#01060cc8)}
+#glow{filter:blur(38px) saturate(1.3);mix-blend-mode:color-dodge;opacity:.62}
+#rib{mix-blend-mode:screen;opacity:1;filter:hue-rotate(14deg) saturate(1.25) brightness(1.15);mask-image:linear-gradient(90deg,#0005,#000 55%)}
+/* foliage in front of the light, so the ribbons run through the trees */
+.fore{background:url(../dist/woodland.webp) center/cover;filter:brightness(.62) saturate(.85) blur(1px);mask-image:radial-gradient(ellipse 30% 62% at 0% 55%,#000 30%,transparent 100%),radial-gradient(ellipse 22% 60% at 101% 52%,#000 25%,transparent 100%);opacity:.8}
+.card{left:940px;top:215px;width:470px;height:420px}.lap{left:895px;top:165px;width:560px}.sh{left:950px;top:572px;width:440px}
+.hide .ui,.hide canvas.w,.nocard .c{visibility:hidden}
+
+.hide .ui{visibility:hidden}.ic{position:absolute;filter:invert(1) drop-shadow(0 2px 5px #000)}
+.n{position:absolute;font-size:19px;font-weight:430;text-shadow:0 1px 6px #000,0 0 14px #000a;white-space:nowrap}
+.h{position:absolute;font-weight:300;letter-spacing:-.04em;text-shadow:0 2px 14px #000a}.s{position:absolute;font-size:18px;line-height:1.5;font-weight:400;color:#d5e6e6;text-shadow:0 1px 8px #000}
+.ph body,.ph .l,.ph canvas{width:780px;height:1688px}.ph .bg{width:auto;height:auto}.ph .n{font-size:31px}.pan{position:absolute;background:linear-gradient(135deg,#0b2a3388,#04101899);border-radius:26px;padding:26px 30px}</style><body><script type=module>
+import {maker} from './streams.js';import {ribbons} from '../dist/ribbons.js';
+const B=document.body,add=h=>B.insertAdjacentHTML('beforeend',h),m=new URLSearchParams(location.search).get('m');
+const PH=m=='phone';if(PH)document.documentElement.className='ph';const X=x=>PH?390+844*x:800+450*x,Y=y=>PH?844-844*y:450-450*y,Z=PH?844:450,DS=[];let U='';
+const drop=(x,y,r,i,n,side='r',sz=.95)=>{DS.push([x,y,r,DS.length*1.7]);const w=r*Z*sz;U+=`<img class=ic src=../dist/icons/${i}.svg style="left:${X(x)-w/2}px;top:${Y(y)-w/2}px;width:${w}px;height:${w}px">`;
+ if(n)U+=side=='b'?`<span class=n style="left:${X(x)-100}px;width:200px;text-align:center;top:${Y(y)+r*Z+9}px">${n}</span>`:`<span class=n style="${side=='r'?'left:'+(X(x)+r*Z+14):'right:'+((PH?780:1600)-X(x)+r*Z+14)}px;top:${Y(y)-13}px">${n}</span>`};
+const rib=(o,t,extra='')=>{add(`<canvas id=glow style="opacity:${o*.7}"></canvas><canvas id=rib style="opacity:${o};${extra}"></canvas>`);const r=document.getElementById('rib'),g=document.getElementById('glow');ribbons(null,false,r)({pan:0},t,260,.9);g.width=r.width/4;g.height=r.height/4;g.getContext('2d').drawImage(r,0,0,g.width,g.height);r.style.opacity=o};
+let st=0,fo=0;const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const cen=(i,s)=>{const f=i-1;if(st==1){const k=ss(-.62,.75,s);return f*(1.28*k+.05*(1-k))+.045*Math.sin(s*5+f*2+2)*k}if(st==2){const k=1-ss(-.15,1,s);return -.06-f*(.44*k+.05*(1-k))+.04*Math.sin(s*4+f*2)*k}if(st==3)return f*1.08+.012*Math.sin(s*7+f*3);return -.30+.045*Math.sin(s*6)};
+const P=[['laravel','Laravel'],['react','React'],['mysql','MySQL']],M=[['react','React Native'],['expo','Expo'],['typescript','TypeScript']],A=[['php','PHP'],['code','CodeIgniter'],['mysql','MySQL']],SH=[['git','Git'],['docker','Docker'],['postman','Postman'],['claude','Claude Code'],['redis','Redis'],['postgresql','PostgreSQL']],N=[['HRIS','Web application'],['DateMate + Inventory','Mobile apps'],['Pixel8','Client REST APIs']];
+const T=(x,y,n,d,al='center',o=1,sz=34)=>U+=`<div class=h style="opacity:${o};left:${al=='left'?x:x-220}px;width:440px;text-align:${al};top:${y}px;font-size:${sz}px;color:#c4f4ee;letter-spacing:-.02em">${n}<div style="font-size:${PH?25:16}px;color:#d5e6e6;font-weight:430;letter-spacing:0;margin-top:3px">${d}</div></div>`;
+const H=(x,y,al,sz=58,t='What flows into the work')=>U+=`<h2 class=h style="left:${x}px;right:${al=='center'?0:'auto'};text-align:${al};top:${y}px;font-size:${sz}px;line-height:1.05;text-transform:uppercase">${t}</h2>`;
+const shade=c=>add(`<div class=l style="background:${c}"></div>`);
+if(m=='focus'){st=1;fo=1;add('<div class="l bg"></div>');rib(.75,6);shade('radial-gradient(ellipse at 40% 45%,#01080c40,#01080cb8)');H(0,44,'center');
+ const L=['l','r','r'];[P,M,A].forEach((a,i)=>{const u0=U;U='';a.forEach(([ic,n],k)=>{const y=[.36,.13,-.10][k];drop(cen(i,y),y,i?.088:.105,ic,n,L[i])});if(i)U='<div style="opacity:.28">'+U+'</div>';U=u0+U;T(X([-1.3,.02,1.3][i]),128,...N[i],'center',i?.35:1)});
+ U+='<div class=pan style="left:1000px;top:560px;width:490px;text-shadow:0 1px 8px #000"><div class=h style="position:static;font-size:34px;color:#c4f4ee">HRIS</div><p style="font-size:19px;line-height:1.5;font-weight:400;margin:8px 0 14px;color:#e2efee">Employees file leave, managers review requests, and HR runs payroll in one workspace.</p><span style="font-size:18px;font-weight:430">Explore project &nbsp;↗</span></div>'}
+if(m=='phone'){st=4;add('<div class="l bg"></div>');rib(.6,6);shade('linear-gradient(#01080c90,#01080c60 40%,#01080c90)');H(56,84,'left',72,'What flows<br>into the work');
+ [P,M,A].forEach((a,i)=>{const y0=.55-i*.52;T(330,Y(y0+.075)-40,N[i][0],N[i][1],'left',1,46);a.forEach(([ic,n],k)=>{const y=y0-.075-k*.125;drop(cen(1,y),y,.052,ic,n,'r')})})}
+let url=async()=>0;add('<canvas id=w width='+(PH?780:1600)+' height='+(PH?1688:900)+'></canvas>');const c=document.getElementById('w');
+window.go=async u=>{{const f=maker(c,4);await f(u,2,0,DS,st,fo)}add('<div class=ui>'+U+'</div>');await Promise.all([...document.images].map(i=>i.decode()))};
+await document.fonts.ready;document.title='ok'</script>

@@ -1,10 +1,17 @@
-import {contactWave} from './ink.js?v=5'
-import {ribbons} from './ribbons.js?v=3'
-import {wetButtons} from './buttons.js?v=2'
-import {camera,frameForest,projectView} from './camera.js?v=3'
-import {pointerWater} from './pointer.js'
-import {makeLeaf} from './canopy.js?v=5'
-import {liquid} from './liquid.js?v=12'
+import {contactWave} from './ink.js?v=9'
+import {makeContact} from './contact.js?v=2'
+import {ribbons} from './ribbons.js?v=6'
+import {heroWater,orient,stillWater} from './hero.js?v=4'
+import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=3'
+import {wetButtons} from './buttons.js?v=3'
+import {camera,frameForest,projectView} from './camera.js?v=5'
+import {pointerWater} from './pointer.js?v=8'
+import {makeLeaf} from './canopy.js?v=8'
+import {makeDescent} from './descent.js?v=2'
+import {makePond,pondDepth,pondLine} from './pond.js?v=8'
+import {makeIntro,rain} from './intro.js?v=1'
+import {stand} from './stand.js?v=2'
+import {GRAVITY,decay,pace} from './motion.js?v=1'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
 const ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -14,7 +21,6 @@ const reduced=lite||matchMedia('(prefers-reduced-motion: reduce)').matches
 const economy=()=>document.documentElement.classList.contains('economy')
 if(navigator.hardwareConcurrency<=4)
  document.documentElement.classList.add('economy')
-const texture=reduced||economy()?'still.webp?v=2':'rain.webp?v=2'
 function add(parent,tag,id){
  const element=document.createElement(tag)
  element.id=id
@@ -37,258 +43,114 @@ function visible(node){
  const r=node.getBoundingClientRect()
  return r.bottom>0&&r.top<innerHeight
 }
-function rain(ctx,t,strength){
- const [w,h]=clear(ctx)
- const count=Math.min(economy()?160:550,w*.48)
- for(let i=1;i<=count;i++){
-  const speed=.4+(i%13)/14
-  const y=((i*.618+t*speed)%1)*(h+80)-40
-  const x=((i*113.51-y*.18)%(w+100)+w+100)%(w+100)-50
-  const length=3+speed**3*11
-  ctx.strokeStyle='rgba(215,247,255,'+strength*speed*.3+')'
-  ctx.lineWidth=i%7?.65:1.3
-  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-length*.18,y+length);ctx.stroke()
- }
-}
-let opening=false,openedAt=0
-function intro(){
- opening=true
- openedAt=performance.now()/1000
- const box=add(document.body,'div','opening')
- box.innerHTML='<button>Skip intro ↗</button>'
- const shower=surface(box,'downpour')
- const peers=Array.from({length:23},(_,i)=>{
-  const bead=add(box,'img','peer'+i)
-  bead.alt=''
-  bead.src=texture
-  bead.className='peer'
-  return bead
- })
- const start=openedAt*1000
- const end=event=>{
-  if(event?.type==="scroll"&&scrollY<4)return
-  opening=false
-  box.remove()
-  removeEventListener('scroll',end)
-  removeEventListener('keydown',end)
- }
- addEventListener('scroll',end)
- addEventListener('keydown',end)
- box.querySelector('button').onclick=end
- function draw(now){
-  if(!box.isConnected)return
-  const t=(now-start)/1000
-  if(t>7.4)return end()
-  const p=ease((t-1.65)/1.96)
-  const chase=ease((t-.5)/1.8)
-  const depth=ease((t-1.8)/1.62)
-  const scale=1+depth*4.2
-  const focus=innerHeight*(.08+.42*ease(t/2.38))
-  peers.forEach((bead,i)=>{
-   if(economy()&&i>7){bead.hidden=true;return}
-   const layer=.28+((i*17)%23)/17
-   const side=i%2?1:-1
-   const x=innerWidth*(.5+.12*sin(chase*tau)*(layer-1)+side*(.055+(i*7%13)*.043)*scale)+sin(i+t)*7
-   const y=focus+innerHeight*((i*13%23)/23-.54+(layer-1)*t*.36)*scale
-   const size=(12+chase*21)*layer*scale
-   bead.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%) scale('+size/128+','+size/128*(1.3-.28*chase)+')'
-   bead.style.opacity=(1-depth)*Math.min(1,layer)
-   bead.style.filter='saturate(.4) brightness(1.4) blur('+(Math.abs(1-layer)*7+depth*15)+'px)'
-  })
-  box.style.backgroundPosition=(50+31*sin(tau*ease((t-.74)/4.96)))+'% '+(chase*80)+'%'
-  box.style.backgroundSize='auto '+(172+depth*150)+'%'
-  if(innerWidth>innerHeight*3)box.style.backgroundSize='cover'
-
-
-  box.style.setProperty('--blur',12*p+'px')
-  rain(shower,t*.88,1-.85*p)
-  requestAnimationFrame(draw)
- }
- requestAnimationFrame(draw)
-}
 const drop=new Image()
 drop.alt=''
-drop.src=texture
-if(!reduced&&!location.hash&&!scrollY)intro()
+drop.src='still.webp?v=2'
+const intro=!reduced&&!location.hash&&!scrollY?makeIntro():null
 ready()
 try{if(!lite)wetButtons(reduced)}catch(error){console.warn(error)}
 
-// Use the same centerline on devices without WebGL2.
+// A picture of the drop, for browsers without WebGL 2 and lost contexts.
 function software(canvas){
  const c=canvas.getContext('2d')
- // Bound the offscreen work to the travelling drop instead of filtering
- // a viewport-sized reflection on each animation frame.
- const stamp=document.createElement('canvas')
- stamp.width=stamp.height=256
- const brush=stamp.getContext('2d')
- let painted=false
- return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
-  const w=innerWidth,h=innerHeight
-  const ratio=economy()?Math.min(.75,850/Math.max(w,h)):1
+ return (x,y,radius)=>{
+  const w=innerWidth,h=innerHeight,ratio=economy()?Math.min(.75,850/Math.max(w,h)):1
   const cw=Math.round(w*ratio),ch=Math.round(h*ratio)
   if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch}
   c.setTransform(cw/w,0,0,ch/h,0,0)
   c.clearRect(0,0,w,h)
-  if(!drop.naturalWidth)return
-  if(!orbit&&!split&&!wrap){
-   const width=radius*2.38
-   c.drawImage(drop,x-width/2,y-width/2,width,width)
-   return
-  }
-  if(!painted){
-   brush.filter='saturate(.3) brightness(1.3)'
-   brush.drawImage(drop,0,0,256,256)
-   painted=true
-  }
-  if(split){
-   function bead(x,y,r){
-    if(r<1)return
-    const diameter=r*2.38
-    c.drawImage(stamp,x-diameter/2,y-diameter/2,diameter,diameter)
-   }
-   bead(x,y,radius)
-   for(let i=0;i<parts.length;i+=3)bead(parts[i],parts[i+1],parts[i+2])
-   tint()
-   return
-  }
-  c.save()
-  c.beginPath()
-  function disc(a,b,r){
-   c.moveTo(a+r,b);c.arc(a,b,r,0,tau)
-  }
-  if(wrap>0){
-   for(let i=-168;i<=168;i++){
-    const a=PI*i/168*wrap, wave=a-PI*t
-    const offset=axes[3]*wrap*(.44*sin(3*wave)+.18*sin(5*wave+t))
-    const dx=(axes[0]+offset)*sin(a)
-    const dy=(axes[1]+offset)*cos(a)-axes[1]+axes[2]*dx
-    const width=axes[3]*(1+.29*cos(wave)+.2*sin(4*wave))
-    disc(x+dx,y+dy,radius+(width-radius)*Math.sqrt(wrap))
-   }
-  }else if(fall&&!orbit){
-   for(let i=0;i<=20;i++){
-    const u=i/20,d=radius*fall*2.4*u
-    const theta=motion+.46*sin(t*2)*u
-    disc(x-d*cos(theta),y-d*sin(theta),radius*(1-.82*u*fall))
-   }
-  }else if(orbit){
-   const path=a=>.303+orbit*(.025*sin(3*a-1.71*t)+.015*sin(5*a-2.3*t))
-   for(let i=-110;i<=110;i++){
-    const a=phase+PI*orbit*i/110,v=.59*fall*i/110
-    const dx=orbit?path(a)*cos(a)-path(phase)*cos(phase):fall*(.023*sin(v*9-2*t)+.009*sin(v*21-3*t))
-    const dy=orbit?view.tilt*(path(a)*sin(a)-path(phase)*sin(phase))+view.bank*dx:v
-    disc(x+scale*dx,y+scale*dy,radius*(1-orbit-fall)+scale*(orbit+fall)*(.036+.009*sin(a*3+v*12-t*2)))
-   }
-  }else{
-   disc(x,y,radius)
-   for(let i=0;i<parts.length;i+=3)disc(parts[i],parts[i+1],parts[i+2])
-  }
-  c.clip()
-  if(!orbit&&!wrap){
-   c.translate(x,y)
-   c.rotate(motion)
-   c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
-  }else c.drawImage(stamp,w*(-.48+.04*sin(t)),h*(-.48+.05*cos(t)),w*1.96,h*1.96)
-  c.restore()
-  tint()
-  function tint(){
-   if(!view.tint)return
-   const gradient=c.createLinearGradient(0,0,w*.25,h)
-   const rgb=values=>'rgb('+values.map(v=>Math.round(v*255)).join(',')+')'
-   gradient.addColorStop(0,rgb(view.shallow));gradient.addColorStop(1,rgb(view.deep))
-   c.save();c.globalCompositeOperation='source-atop';c.globalAlpha=.34*view.tint
-   c.fillStyle=gradient;c.fillRect(0,0,w,h);c.restore()
-  }
+  const width=radius*2.38
+  if(drop.naturalWidth)c.drawImage(drop,x-width/2,y-width/2,width,width)
  }
 }
 function start(){
  const root=$('#root'),nature=add(document.body,'div','nature')
  document.body.prepend(nature)
  const currents=ribbons(nature,reduced)
+ // Leaves at both edges stand in front of the ribbons.
+ const foliage=add(document.body,'div','foliage')
+ $('#ribbons').after(foliage)
  const showers=surface($('footer'),'showers')
  const travel=$('.travel')
  const chapterView=projectView($('.theater'),reduced)
- let canvas=add(document.body,'canvas','water-body')
+ const canvas=add(document.body,'canvas','water-body')
  canvas.setAttribute('aria-hidden','true')
  root.before(canvas)
- let render
- try{if(!lite)render=liquid(canvas)}catch(error){
-  console.warn(error)
-  const replacement=canvas.cloneNode()
-  canvas.replaceWith(replacement)
-  canvas=replacement
- }
- if(!lite&&!render)render=software(canvas)
+ const theater=$('.theater')
+ const far=add(document.body,'canvas','far-water')
+ far.setAttribute('aria-hidden','true')
+ canvas.before(far)
+ const render=lite?null:software(canvas)
  $('.signet').src='still.webp?v=2'
  const pool=add($('.lower'),'section','pool')
  $('#experience').before(pool)
- pool.innerHTML='<h2>Tech stack</h2><div class="poolGrid"></div>'
- const grid=$('.poolGrid')
- const icons='react typescript javascript react expo reactquery maplibre php laravel mysql postgresql redis git docker code postman claude'.split(' ')
- const names=Array.from(document.querySelectorAll('.skills p span'),s=>s.textContent)
- const items=[]
- const groups=[
-  ['Database',[9,10,11]],
-  ['API',[7,8,5,15,13]],
-  ['Interface',[0,1,2,3,4,6]]
- ]
- function technology(parent,i,group){
-  const node=add(parent,'div','skill'+i)
-  node.className='pearl'
-  node.innerHTML='<i><img alt="" src="icons/'+icons[i]+'.svg"></i><span></span>'
-  node.lastChild.textContent=names[i]
-  items.push({node,group})
+ const ribbonLayer=$('#ribbons')
+ // The ring keeps to the device, wherever the layout puts it.
+ const upright=()=>innerWidth<=760&&innerHeight>innerWidth
+ const ringSize=side=>side*(upright()?.48:.565)
+ function ringPlace(box){return {x:box.left+box.width*(upright()?.5:.47),y:box.top+box.height*(upright()?.485:.505)}}
+ // A small project label beside the arrows, inside the button it describes.
+ let labelTop=1e5
+ function label(){
+  const frame=$('.focus-project'),arrows=$('.reel')
+  if(!frame||!arrows)return
+  const a=arrows.getBoundingClientRect(),b=travel.getBoundingClientRect()
+  const tall=upright()
+  // The layout boxes, without the idle float of the button.
+  travel.style.setProperty('--label-x',(tall?a.left+a.width/2:a.left-26)-b.left-frame.offsetLeft+'px')
+  labelTop=(tall?a.top-26-innerHeight*.03:a.top+a.height/2-10)-theater.getBoundingClientRect().top
+  travel.style.setProperty('--label-y',(tall?a.top-26:a.top+a.height/2)-b.top-frame.offsetTop+'px')
  }
- groups.forEach(([label,indices],group)=>{
-  const section=add(grid,'section','stack'+group)
-  add(section,'h3','stacklabel'+group).textContent=label
-  indices.forEach(i=>technology(section,i,group))
- })
- // These tools are used across all three layers.
- const shared=add(grid,'div','shared-tools')
- shared.setAttribute('aria-label','Tools used across all three groups')
- ;[12,14,16].forEach((i,group)=>technology(shared,i,group))
+ label()
+ new ResizeObserver(label).observe(theater)
+ document.fonts.ready.then(label)
+ function stillRing(picture){
+  const place=()=>{
+   const a=theater.getBoundingClientRect(),b=travel.getBoundingClientRect()
+   const {x,y}=ringPlace({left:b.left-a.left,top:b.top-a.top,width:b.width,height:b.height})
+   picture.show({x,y,scale:ringSize(b.width)})
+  }
+  place()
+  new ResizeObserver(place).observe(theater)
+ }
  // Lite pages use the static leaf and bead artwork and only repaint on resize.
  if(lite){
   canvas.remove()
+  stackMarkup(pool);choosing(pool);stillStack(pool)
+  stillRing(stillWater(far,theater))
+  far.remove()
   const footer=$('footer')
   const wave=contactWave(footer,true)
   const resize=new ResizeObserver(()=>{
    currents({pan:0},0,0,1)
-   wave(0,.7,1)
+   wave.plain(0,.7,1)
   })
   resize.observe(footer)
+  nature.style.setProperty('--forest',1)
   const forest=new IntersectionObserver(entries=>{
    for(const entry of entries){
     const show=entry.isIntersecting
-    nature.style.setProperty('--forest',show?1:0)
-    $('#ribbons').style.visibility=show?'hidden':'visible'
+    for(const id of ['ribbons','ribbon-light','foliage'])$('#'+id).style.visibility=show?'hidden':'visible'
    }
   })
   forest.observe($('#experience'))
   return
  }
- const parts=new Float32Array(items.length*3)
- let metrics=[]
- function measure(){
-  metrics=items.map(({node,group})=>{
-   const icon=node.firstChild
-   return {node,group,x:node.offsetLeft+icon.offsetLeft+icon.offsetWidth/2,
-    y:node.offsetTop+icon.offsetTop+icon.offsetHeight/2,r:icon.offsetWidth*.417}
-  })
- }
- measure()
- const resize=new ResizeObserver(measure)
- resize.observe(grid)
- document.fonts.ready.then(measure)
+ const ring=heroWater(far,theater)
+ const stack=makeStack({pool,ring,reduced})
+ if(!ring.water)stillStack(pool)
+ // Page columns the ring keeps between, so spray stays off the project text.
+ const lane=[-.1,1.1]
+ const field=$('.flow-stage')
  const leaves=[...document.querySelectorAll('#experience .leaf')]
- const models=leaves.map(makeLeaf)
+ const blades=leaves.map(makeLeaf),descent=makeDescent(blades,reduced)
  const pointer=pointerWater(reduced)
  const footer=$('footer')
  const waveScene=contactWave(footer,reduced)
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
- let simulate=null,descent=null,prevOcean=0
+ const contact=makeContact({footer,wave:waveScene,sea,reduced})
+ let simulate=null
  // Use the same forest plate for software rendering and GPU reflections.
  function backup(){
   sea.hidden=true
@@ -303,267 +165,160 @@ function start(){
     const p=(t*(.6+i%4*.16)+i*.361)%1
     crest(w*(.12+.76*((i*.627)%1)),h*(.64+.36*((i*.736)%1)),p*(14+i%33),p)
    }
-   const y=h*(.395+.942/pondDepth(w/h))
+   const y=h*pondLine(pondDepth(w/h))
    if(age>0&&age<2.6){
     for(let i=0;i<4;i++){
      const p=(age-i*.14)/2
      if(p>0&&p<1)crest(w/2,y,p*Math.min(w*.4,340),p)
     }
     if(drop.naturalWidth)for(let i=0;i<36;i++){
-     const v=age*(1+sin(i)*.32)-age*1.8*age
+     // Heights in shares of the pond, under the same gravity as the drop.
+     const v=age*(.38+sin(i)*.16)-.5*GRAVITY*age*age
      if(v<=0)continue
      const r=2+i%7
-     ripples.drawImage(drop,w/2+cos(i)*age*160-r,y-v*240-r,2*r,2*r)
+     ripples.drawImage(drop,w/2+cos(i)*age*160-r,y-v*h-r,2*r,2*r)
     }
    }
    return true
   }
  }
- const nearby=new IntersectionObserver(async entries=>{
-  if(!entries.some(e=>e.isIntersecting)||reduced)return
+ const nearby=new IntersectionObserver(entries=>{
+  if(!entries.some(e=>e.isIntersecting))return
   nearby.disconnect()
-  try{simulate=(await import('./pond.js?v=4')).makePond(sea)}catch(error){console.warn(error)}
-  if(!simulate)backup()
-  sea.addEventListener('webglcontextlost',backup,{once:true})
+  contact.prepare()
+  if(reduced)return
+  // Not in the same frame, because both compile shaders.
+  setTimeout(()=>{
+   try{simulate=makePond(sea)}catch(error){console.warn(error)}
+   if(!simulate)backup()
+   sea.addEventListener('webglcontextlost',backup,{once:true})
+  },250)
  },{rootMargin:'150% 0px'})
  nearby.observe(footer)
- const pondDepth=aspect=>mix(3.05,2.66,ease((aspect-.52)/.58))
- function ocean(t,end){
-  if(end.top>innerHeight*.35)descent=null
-  if(end.top>innerHeight||reduced)return -5
-  // Keep the falling drop visible on slow frames, then let the wave spread in real time.
-  if(descent!==null&&prevOcean-descent<.82&&t-prevOcean>.15)descent+=t-prevOcean-.15
-  prevOcean=t
-  const age=descent===null?-5:t-descent-.82
-  if(simulate && (age<1.65 || end.top>innerHeight*.17)){
-   const ready=simulate(t,age)
-   if(ready&&end.top<innerHeight*.17&&descent===null)descent=t
-  }
-  return age
+ // The pond is drawn while it can be seen, until the last scene covers it.
+ let filled=false
+ function ocean(t,end,drop){
+  // Once ahead of time, so that its shaders are ready when it comes into view.
+  if(!filled&&simulate&&end.top>innerHeight)filled=simulate(t,-1)!==false
+  if(end.top>innerHeight||reduced||!simulate||(contact.live?contact.covered:drop.spread===1))return
+  const lead=contact.lead
+  // Its first ripple runs just ahead of the scene that opens inside.
+  simulate(t,drop.age,lead===null?{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)}:{power:drop.power,glow:.6*Math.min(1,lead*8),lead:lead*pondDepth(innerWidth/end.height)*1.04,splash:0,hole:contact.hole,holeY:contact.mark})
  }
- let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
- let lastX,lastY,velocityX=0,velocityY=0
- // One screen-space anchor drives the lens, the split origin and the sea impact.
+ let smoothScroll=scrollY,dt=1/60
+ // One screen-space anchor drives the drop and the sea impact.
  // Section bounds are sampled each frame so content and viewport changes
  // cannot strand the water at a stale document coordinate.
  const mix=(a,b,p)=>a+(b-a)*p
- // Map scrolling to two contact intervals separated by a free fall.
- function canopy(t,H,lag,coast){
-  const rects=leaves.map(el=>el.getBoundingClientRect())
-  const mobile=innerWidth<=820
-  const positions=rects.map((r,i)=>{
-   if(mobile)return (.58*H-r.top-lag)/(.56*H)
+ // How far the page has passed the two leaves, for the forest's parallax.
+ function passed(H,lag){
+  const [a,b]=blades.map((blade,i)=>{
+   const r=blade.measure()
+   if(innerWidth<=820)return (.58*H-r.top-lag)/(.56*H)
    const offset=.54*H-r.top-r.height*.5-lag
    return .32+offset/((i&&offset>0 ? .42 : .72)*H)
   })
-  const [a,b]=positions
-  const arrival=ease((a+.52)/.52)
-  const flight=clamp((a-.84)/Math.max(.05,a-b-.84))
-  const points=rects.map((r,i)=>{
-   const slide=ease(positions[i]/.84)
-   const u=.32+.68*slide
-   const load=i?ease(flight)*(1-coast):arrival*(1-ease(flight))
-   const amount=!reduced&&positions[i]>=0&&positions[i]<=.84&&coast===0?1:0
-   const pt=models[i](t,r,u,load,amount,reduced?0:slide,pointer.kick(r,t))
-   pt.y+=pt.radius*(-.33+.95*clamp((u-.89)/.11)**2)
-   return pt
-  })
-  const [first,second]=points
-  let x=mix(first.x,second.x,flight)
-  let y=mix(first.y,second.y,flight*flight)
-  if(mobile){
-   // Keep the lens in the outer margin while the copy passes it.
-   const outside=ease(flight/.16)*ease((1-flight)/.18)
-   x=mix(x,innerWidth-18,outside)
-   y=mix(y,H*(.49+.16*flight),outside)
-   const exit=ease((b-.84)/.42)
-   x=mix(x,18,exit)
-   y=mix(y,H*.44,exit)
-  }
-  return {arrival,flight,x,y,active:first.active||second.active,radius:first.radius,strip:first.active?first.strip:second.strip}
+  return {arrival:ease((a+.52)/.52),flight:clamp((a-.84)/Math.max(.05,a-b-.84))}
  }
  function route(t){
   const W=innerWidth,H=innerHeight
   const lag=scrollY-smoothScroll
-  const g=grid.getBoundingClientRect(),end=$('footer').getBoundingClientRect()
+  const g=field.getBoundingClientRect(),below=pool.getBoundingClientRect().bottom,end=$('footer').getBoundingClientRect()
   const stage=travel?.getBoundingClientRect()
   const project=$('.film')?.getBoundingClientRect()
   const enter=ease((H*.92-g.top-lag)/(.66*H))
-  const leave=ease((H*.45-g.bottom-lag)/(.50*H))
+  const leave=ease((H*.45-below-lag)/(.50*H))
   const open=reduced?1:enter*(1-leave)
   const release=project?ease((H*1.28-project.bottom-lag)/(.84*H)):1
-  const approach=ease((H*1.58-g.top-lag)/(.66*H))
 
   const coast=W<=820?ease((H*.96-end.top)/(.7*H)):ease((H*.34-end.top)/(.165*H))
-  const age=ocean(t,end)
-  const handoff=sea.hidden?ease((age+.025)/.07):ease((age+.82)/.10)
-  // Same perspective projection as the sea vertex shader.
-  const flight=Math.max(-.82,Math.min(0,age))
-  const depth=pondDepth(W/end.height)
-  const impact=.395+.942/depth
-  const spread=ease((age+.02)/1.65)
-  if(end.top<H)waveScene(t,impact,reduced?1:spread*ease((H*.35-end.top)/(.18*H)))
-  const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
-  const clock=opening?Math.min(7.4,t-openedAt):7.4
-  const reveal=ease((clock-5.08)/1.52)
-  const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
-
+  const depth=pondDepth(W/end.height),impact=pondLine(depth)
+  const leaf=passed(H,lag)
+  // The drop beyond the stack: leaf, leaf, pond.
+  const drop=descent.step({W,H,called:stack.called,from:stack.bead||{x:0,y:-99,r:20},home:{x:stack.lane,y:H*.42,r:stack.laneR},
+   pool:{top:end.top,height:end.height,hit:{x:W/2,y:end.top+impact*end.height,r:.072*end.height/depth}},kick:pointer.kick,quality:pace.quality,hold:contact.hold,skip:contact.skip},t,dt)
+  ocean(t,end,drop)
+  contact.step({t,dt,H,end,impact,sunk:drop.sunk,age:drop.age,power:drop.power,want:drop.wanted,economy:economy(),quality:reduced?1:pace.quality})
+  if(end.top<H&&!contact.live)waveScene.plain(t,impact,drop.spread)
+  // Everything behind the opening is ready before the burst uncovers it.
+  const opening=intro&&!intro.over
   const side=stage?.width||W*.6
-  const phase=t*.72+smoothScroll/H*1.3
-  const ox=stage?stage.left+side*.5:W*.5
-  const oy=stage?stage.top+stage.height*.5:H*.5
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
-  let x=mix(ox+side*.44*cos(phase),W*(.28+.13*sin(path*tau+t*.44)),release)
-  let y=mix(oy+side*(.36*sin(phase)-.09*cos(phase)),H*(.49-.19*sin(path*PI)+.025*sin(t*2)),release)
-  x=mix(x,W*.5,approach)
-  y=mix(y,H*.68,approach)
-  const cy=mix(H*.68,H*.31,enter)* (1-leave)+H*.39*leave
-  if(enter>0)y=cy
-  const nearText=release*(1-enter)
-  if(W<760)x=mix(x,W*.922,nearText)
-  const leaf=canopy(t,H,lag,coast)
-  const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
-  chapterView(view,t,orbit,open,dt)
-  canvas.style.setProperty('--saturation',.5+.55*view.tint)
-  frameForest(nature,view)
-  currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
-  if(!reduced && end.top<H){
-   const pivot=impact
-   for(const node of [sea,$('#pond-ripples')])if(node){
-    node.style.transformOrigin='50% '+(pivot*100)+'%'
-    node.style.transform='scale('+view.pond+')'
-   }
-  }
-  const fall=leaf.arrival*(1-open)
-  const track=fall*(1-coast)
-  view.clearDrop=fall
-  const wrap=0,axes=[0,0,0,0]
-  x=mix(x,leaf.x,fall)
-  y=mix(y,leaf.y,fall)
-  x=mix(x,W*.5,W<=820?ease((coast-.4)/.6):coast)
-  y=mix(y,end.top+seaY*end.height,coast)
-  nature.style.setProperty('--forest',ease((H*1.65-g.top)/H))
-  let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
-  size=mix(size,Math.min(W*.38,196),approach*(1-fall))
-  if(W<760)size=mix(size,40,nearText)
-  size=mix(size,leaf.radius*2.28-(W<=820?10*sin(PI*leaf.flight):0),fall)
-  size=mix(size,end.height*.138/depth,coast)
-  size*=view.zoom
-  if(clock<6.6){
-   const zoom=ease((clock-2.28)/2.05),back=ease((clock-4.33)/.9)
-   x=mix(W*(.5+.135*view.pan*view.macro),x,reveal)
-   y=mix(H*(.08+.42*ease(clock/2.38)),y,reveal)
-   size=mix(mix(12+21*ease((clock-.5)/1.8),Math.min(W*1.72,H*2.16),zoom),Math.min(W*.65,H*.72),back)*(1-reveal)+size*reveal
-  }
-  // Follow the actual viewport edge when the mobile browser toolbar moves.
-  if(!opening&&!wrap&&track<.2){
-   x=Math.min(W-size*.4,Math.max(size*.4,x))
-   y=Math.min(H-size*.4,Math.max(size*.4,y))
-  }
-  // Open the existing loop at the top, then lower both ends into the pool.
+  const view=camera(opening?intro.settled:1,release,path,enter,leave,leaf.arrival,leaf.flight,coast,reduced)
+  chapterView(view,t,opening?0:stack.grown,open,dt)
+    frameForest(nature,view);frameForest(foliage,view)
+  foliage.style.opacity=.85*ribbonLayer.style.opacity
+  currents(view,t,smoothScroll,(1-leave)*(1-.25*open))
+  nature.style.setProperty('--forest',1)
+  // Beside the heading until descent.js takes it on.
+  const exit=drop.own?drop:{x:stack.lane,y:H*.42,r:stack.laneR,follow:14}
+  // Opening a project lowers the ring into the pool under the screenshot.
   const dive=window.projectDive
   const sink=ease(((dive?.progress||0)-.04)/.68)
-  const angle=mix(phase,PI*.5+tau*Math.round((phase-PI*.5)/tau),sink)
-  const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
-  const span=mix(side*1.46*view.zoom,(dive?.width||side)*1.08,sink)
-  view.tilt=mix(view.tilt,.13,sink)
-  view.bank*=1-sink
-  const loop=orbit*(1-.68*sink)
-  const centerX=mix(ox,dive?.center||ox,sink)+span*radial*cos(angle)
-  const centerY=mix(oy,dive?.line||oy,sink)+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
-  // Keep the anchor on the arc's midpoint; shift the entire path as
-  // the arc rolls back into the travelling drop.
-  x=mix(x,centerX,orbit)
-  y=mix(y,centerY,orbit)
-  // A damped moving center and a shorter-lived velocity keep a tail
-  // through direction changes, without tying frame speed to scroll events.
-  const follow=1-Math.exp(-dt*(orbit>.98||open>.98?40:14+track*75))
-  if(lastX===undefined||reduced){lastX=x;lastY=y}
-  const nx=mix(lastX,x,follow),ny=mix(lastY,y,follow)
-  const smooth=1-Math.exp(-dt*9)
-  velocityX=mix(velocityX,(nx-lastX)/Math.max(dt,.001),smooth)
-  velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
-  lastX=x=nx;lastY=y=ny
-  const speed=Math.hypot(velocityX,velocityY)
-  const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
-  const motion=Math.atan2(velocityY,velocityX)
-  const poolVisible=visible(pool)
-  if(poolVisible||(!reduced&&open>0))split(t,open,x-g.left,y-g.top,g,parts)
-  const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
-  pointer.update({x,y,size,t,orbit:loop,phase:angle,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
-
-  canvas.style.setProperty('--weight',track)
-  canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
-  canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
-  // During the split
-  // the group labels sit in front of the refracting water.
-  const above=!wrap&&open<.61&&orbit<.64
-  canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
-  if(asLens){
-   if(!canvas.classList.contains('lens')){
-    canvas.classList.add('lens')
-    // Clear the old GPU surface before exposing the animated Blender layer.
-    canvas.width=1
-    canvas.height=1
-   }
-   const stretch=1+track*(.33*sin(PI*leaf.flight)-.12)
-   canvas.style.backgroundSize=size+'px '+size*stretch+'px'
-   canvas.style.backgroundPosition=(x-size/2)+'px '+(y-size*stretch/2)+'px'
-  }else{
-   canvas.classList.remove('lens')
+  const gone=ease(((dive?.progress||0)-.47)/.25)
+  // The water keeps to the device's side of the page. Both limits travel with
+  // the device, so the ring is never cut while it changes sides.
+  const home=stage?ringPlace(stage):{x:W*.5,y:H*.5}
+  const shown=reduced?0:ease(smoothScroll/(H*.8))
+  if(upright()||dive||!stage){lane[0]=-.1;lane[1]=1.1}
+  else{
+   const p=ease(((stage.left+stage.width/2)/W-.273)/.454)
+   lane[0]=mix(-.1,.48,p*shown);lane[1]=mix(mix(.565,1.1,p),1.1,1-shown)
   }
-  const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
-  canvas.style.opacity=leaf.active||(reduced&&!poolVisible)?0:opacity
-  if(!asLens&&opacity>.001&&!leaf.active&&(!reduced||poolVisible))render({
-   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality:economy()?Math.min(.52,quality):quality,wrap,axes,view,
-   scale:mix(Math.min(W,850),span,loop),
-   radius:size*.42*(1-ease(open/.55))
+  const zoomed=ringSize(side)*(1+.35*(view.zoom-1))
+  // The device grows between the hero and the projects, so make room for it.
+  home.y+=side*(upright()?.015:.06)*shown
+  const sway={tilt:mix(.66+.05*sin(t*.23)+.2*(view.tilt-.81),.13,sink),lean:mix(.12+.05*sin(t*.17)+.16*view.pan,0,sink),yaw:.12*view.pan}
+  const scale=mix(zoomed*(1-.04*shown),(dive?.width||side)*.47,sink)
+  const water=stack.move({t:reduced?2:t,dt,W,H,release,intro:opening?intro:null,home,view:{scale,turn:orient(sway.tilt,sway.lean,sway.yaw)},exit})
+  const {bead}=water,orbit=reduced?1:water.grown
+  const surrounding={ribbons:ribbonLayer,camera:{pan:view.pan,pitch:view.pitch,zoomed:1.09+.23*(view.zoom-1)},economy:economy(),quality:reduced?1:pace.quality}
+  ring.draw({
+   W,H,time:reduced?2:t,grown:orbit,opacity:(reduced?1-ease(release/.7):1)*(1-gone),
+   x:mix(home.x,dive?.center||home.x,sink),y:mix(home.y,dive?.line||home.y,sink),scale,...sway,
+   anchor:water.anchor,cut:water.cut,ball:water.radius/(ring.perch?.scale||scale),perch:opening,curl:water.curl,burst:water.burst,room:shown*(1-sink),
+   pin:orbit<1?{x:bead.x,y:bead.y,hold:orbit}:null,
+   lane:[lane[0]*W,lane[1]*W],
+   rest:orbit<1||dive?1e5:upright()&&shown>.5?H*.55:labelTop+(stage?theater.getBoundingClientRect().top:0),
+   project:stand.live?stand.index:theater.classList.contains('color-1')?1:theater.classList.contains('color-2')?2:0,
+   frame:$('.live-device')?.getBoundingClientRect(),solid:(1-sink)*stand.light,still:reduced,...surrounding
   })
-
- }
- function split(t,open,cx,cy,g,parts){
-  const divide=ease(open/.53)
-  const spacing=Math.min(g.width*.26,235)
-  const lift=Math.min(innerHeight*.095,85)
-  for(let i=0;i<metrics.length;i++){
-   const {node,group,x,y,r}=metrics[i]
-   const f=ease((open-.45-.035*(i%3))/.48)
-   const offset=group-1
-   const hubX=cx+offset*spacing*divide
-   const hubY=cy+lift*divide*(offset===0?-.55:.35)
-   let px=mix(hubX,x,f)+offset*22*sin(PI*f)
-   let py=mix(hubY,y,f)+3.5*sin(t*1.35+i)*f-24*sin(PI*f)
-   const arc=reduced?0:sin(PI*open)**2
-   const depth=1+arc*.21*offset
-   px=cx+(px-cx)*depth
-   py=cy+(py-cy)*(1-.41*arc)+arc*offset*48
-   node.style.transform='translate3d('+(px-x)+'px,'+(py-y)+'px,0) scale('+((.25+.75*f)*depth)+')'
-   node.style.opacity=ease((f-.42)/.52)
-   parts[i*3]=g.left+px
-   parts[i*3+1]=g.top+py
-   parts[i*3+2]=depth*mix(Math.min(g.width*.093,55)*Math.sqrt(divide),r,Math.sqrt(f))
+  const clarity=1-ease((dive?.progress||0)/.44)
+  // In front of the page near the projects and the leaf, behind it by the text.
+  const front=water.falling?water.falling.front:drop.own?drop.front:stack.way>3.02||stack.way<1.9
+  stack.draw({t:reduced?2:t,W,H,opacity:clarity,seated:ring.perch,front,leaves:blades.filter(b=>b.canvas&&b.rect.bottom>0&&b.rect.top<H),...surrounding,...(water.falling&&{ribbons:null})})
+  if(!ring.water)stillStack(pool)
+  pointer.update({t,ring:ring.scene,view,leaf:drop,...(contact.live&&contact.covered?{...contact.touch(end.top),pond:1e5}:{strips:drop.shown?stack.strips:[],pond:end.top+end.height*(impact-.06)}),opacity:clarity})
+  // Browsers without WebGL 2 get a picture of the drop.
+  if(ring.water||orbit>.14||reduced){
+   if(canvas.style.visibility!=='hidden'){canvas.style.visibility='hidden';canvas.width=canvas.height=1}
+   return
   }
+  const soft=clarity*(1-ease(orbit/.14))*(!drop.own||drop.shown?1:0)
+  canvas.style.visibility='visible';canvas.style.opacity=soft
+  canvas.style.zIndex=front===true?1000:front||'auto'
+  if(soft>.001)render(bead.x,bead.y,water.radius)
  }
- let prev=-100
+ // The class is shared with the stylesheets and the compiled app, which can
+ // also set it.
+ function balance(){
+  if(economy()&&!pace.economy)pace.economy=true
+  else if(pace.economy&&!economy())document.documentElement.classList.add('economy')
+  if(!pace.ready)return
+  pace.economy=false
+  document.documentElement.classList.remove('economy')
+ }
  function tick(now){
   if(!reduced)requestAnimationFrame(tick)
   if(document.hidden||(!reduced&&window.projectDive?.progress===1))return
-  const elapsed=now-prev
-  if(!reduced&&elapsed<(economy()?31:14))return
-  prev=now
-  const t=reduced?0:now/1000
-  dt=Math.min(.16,elapsed*.001)
-  smoothScroll=mix(smoothScroll,scrollY,reduced?1:1-Math.exp(-dt*12))
-  if(elapsed<600&&!document.hidden){
-   average+=.045*(elapsed-average)
-   if(now-lastAdjustment>1500){
-    if(average>32)document.documentElement.classList.add('economy')
-    if(average>22)quality=Math.max(.55,quality-.12)
-    else if(average<18)quality=Math.min(1,quality+.06)
-    lastAdjustment=now
-   }
+  balance()
+  if(!reduced){
+   if(!pace.frame(now))return
+   dt=pace.dt
   }
-  if(!reduced&&visible(footer)&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
+  const t=reduced?0:now/1000
+  smoothScroll=mix(smoothScroll,scrollY,reduced?1:decay(12,dt))
+  if(!reduced&&visible(footer)&&!contact.covered&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
   else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
  }
@@ -577,10 +332,23 @@ function start(){
   }
   addEventListener('scroll',schedule,{passive:true})
   addEventListener('resize',schedule)
+  stack.onchange(schedule)
+  contact.onchange(schedule)
+  ring.loaded.then(schedule)
   document.addEventListener('visibilitychange',schedule)
  }
 }
 function ready(){
- if($('.skills'))start()
+ if($('.skills')){start();land()}
  else if(performance.now()<30000)requestAnimationFrame(ready)
+}
+// The browser looks for the #section of the address before the app has drawn it.
+function land(){
+ const target=location.hash.length>1&&document.getElementById(location.hash.slice(1))
+ if(!target||scrollY)return
+ let moved=false
+ for(const kind of ['wheel','touchstart','keydown','pointerdown'])addEventListener(kind,()=>{moved=true},{once:true,passive:true})
+ const go=()=>{if(!moved)target.scrollIntoView({behavior:'instant'})}
+ go()
+ document.fonts.ready.then(go)
 }

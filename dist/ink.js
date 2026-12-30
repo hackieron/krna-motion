@@ -1,4 +1,5 @@
-import {ribbons} from './ribbons.js?v=3'
+import {ribbons} from './ribbons.js?v=6'
+import {every} from './motion.js?v=1'
 
 export function contactWave(footer,reduced){
  const scene=document.createElement('div')
@@ -9,7 +10,8 @@ export function contactWave(footer,reduced){
  scene.append(canvas)
  const render=ribbons(null,reduced,canvas)
  let previousSpread
- let width,height,lastFrame=-Infinity
+ let width,height
+ const due=every(.032)
  const trail=[]
  function touch(e){
    const b=footer.getBoundingClientRect()
@@ -68,21 +70,29 @@ export function contactWave(footer,reduced){
       grid.fill()
     }
   }
-  return (time,impact,spread)=>{
+  // A picture of the ribbons for contact.js, or null while the last one will do.
+  function paint(time){
+    width=footer.clientWidth
+    height=footer.clientHeight
+    // With reduced motion they are drawn once, perhaps before anyone asked here.
+    if(reduced){render({pan:0},time,0,1);return canvas}
+    return due(time)&&render({pan:0},time,0,1)?canvas:null
+  }
+  return {paint,plain:(time,impact,spread)=>{ // impact: share of the height where the drop fell
     if(previousSpread!==spread){
       footer.style.setProperty('--bloom',spread)
       scene.style.maskImage=spread===1?'none':
-        `radial-gradient(circle at 50% ${impact*100}%,black ${spread*100}%,transparent ${spread*125}%)`
+        // It opens from the ripples, flat like them at first.
+        `radial-gradient(ellipse ${spread*145}% ${spread**1.5*215}% at 50% ${impact*100}%,black 48%,transparent 100%)`
       previousSpread=spread
     }
     if(!spread||document.hidden)return
     if(reduced&&width===footer.clientWidth&&height===footer.clientHeight)return
-    if(time-lastFrame<.032&&!reduced)return
-    lastFrame=time
+    if(!due(time,reduced))return
     width=footer.clientWidth
     height=footer.clientHeight
     if(trail.length&&time-trail[0].time>1)trail.length=0
     render({pan:0},reduced?0:time,0,1)
     floor(reduced?0:time)
-  }
+  }}
 }

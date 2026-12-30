@@ -1,62 +1,64 @@
-# Rain sequence
+# How the water works
 
-The deployed tree is dist. Serve it with python -m http.server --directory dist.
-The entry point is rain.js. The original compiled portfolio is loaded during
-the camera move. Both Experience entries are always expanded. The static fallback
-and project gallery remain in place.
+`dist` is the deployed site. There is no build step: serve it with
+`python -m http.server --directory dist`. A push to `main` deploys it.
 
-Water.blend packs the landscape and the Cycles mesh animation. To regenerate
-the frames from the project root, make /tmp/bead3, run blender -b -P water.py
-and then python encode.py with Pillow. The animated WebP loops independently
-of scrolling. The browser combines those frames with WebGL surface shading
-(liquid.js), Canvas rain, ripple and split effects, and CSS glass layers.
-The shader samples weather0 and the three product textures. It does not
-capture DOM pixels. Reduced motion skips the opening and uses still.webp.
+The page itself (`dist/assets/index-water.js`, with the devices in
+`studio-rain.js`) is compiled React and is only edited in small places.
+Everything about water is in readable modules beside it. `PLAN.md` holds the
+approved look, the rules for motion and the notes of every step.
 
-Typography uses Quicksand Variable (OFL). Technology marks are from Simple
-Icons except the generic angle brackets. The environment plates were
-generated for this project.
+## Order of the page
 
-The water-body canvas is the only water subject between the rain and the
-forest pool. In lens mode its background plays the Blender sequence. In
-motion the same canvas shades a distance field. The technology icons supply
-the positions for the split and reunion.
+| Part | Module |
+| --- | --- |
+| Entry point, one frame loop for everything | `rain.js` |
+| Clock, gravity, springs, frame pacing and quality | `motion.js` |
+| Rain drop that bursts and opens the page | `intro.js` |
+| Ring around the devices | `hero.js`, drawn by `water.js` |
+| Ring gathers into a drop, drop feeds the tech stack | `stack.js`, drawn by `flow.js` and `water.js` |
+| Change of project, the device turns with the text | `stand.js` |
+| Drop on the two leaves and into the pond | `descent.js`, leaves by `canopy.js` |
+| Pond | `pond.js` |
+| Ripple, splash, contact form made of water | `contact.js`, drawn by `spill.js` |
+| Sending the form | `form.js` |
+| Blue ribbons and forest behind the page | `ribbons.js`, `ink.js`, `camera.js` |
+| Water pointer | `pointer.js`, `slosh.js` |
+| Water buttons | `buttons.js` |
+| Opened project | `surface.js`, `reflection.js` |
+| Top bar that hides on the way down | `bar.js` |
 
-canopy.js projects the wet leaf texture onto a bending mesh. Each leaf and
-the travelling lens share a midrib curve. The WebGL pass samples the rendered blade through a tapered stream of
-water. A damped spring moves the tip as the load shifts. The canvas fallback
-uses textured strips and a simplified wet trail. forest.css controls the alternating roles and mobile layout.
+## Rules worth knowing
 
-The footer loads pond.js near the viewport. Run python swells.py with
-NumPy and Pillow to regenerate the height and slope texture. The projected
-WebGL grid combines this field with a procedural impact, small rain waves
-and spray. woodland.webp supplies the forest and reflections. Browsers
-without GPU acceleration use Canvas ripples over the same forest plate.
-Reduced motion skips the impact.
+- Scroll only picks a goal. Movement toward it runs on the clock, under one
+  gravity, so it always finishes and can turn round at any moment.
+- `pace.quality` lowers resolution when frames take too long. After that the
+  page gets the class `economy`: 30 frames a second and smaller canvases.
+- `?performance=lite` shows still pictures. Reduced motion does too. Without
+  WebGL 2 or on a software renderer there are pictures and plain canvas.
+- A module is imported with the same `?v=` everywhere, or it is loaded twice.
+  Raise the number in every place when the module changes. `index-water.js` is
+  imported by `index.html` and by `studio-rain.js`.
+- `pond.js` and `spill.js` share the shape of the opening ripple. The pond
+  skips what the ripple already covers, so change both together.
+- The form goes to Web3Forms. Its access key is public by design. Checks always
+  use a mocked service.
 
-camera.js computes the scroll and time dependent view angles and project
-colors. Only the project water and technology beads use the color ramps.
-The leaf vertex shader and water contact points share one projection.
-The transition to the pool samples the forest for clear transmission.
+## Checks
 
-buttons.js uses one WebGL 2 context to render the visible control meshes
-into an atlas. Controls retain their native click targets and accessible
-labels. pointer.js hit tests the projected stream, project arc and stack
-beads. Reduced motion disables the cursor, camera and surface oscillations.
+`tools/capture.js` takes the whole page both ways on desktop and phone,
+`tools/frames.js` makes a strip of one movement, `tools/contact.js` tests the
+contact section and `tools/pacing.mjs` the frame pacing. Each file starts with
+how to use it. They run on a software renderer with a fake clock, so they show
+looks and relative cost, never real frame rates.
 
-surface.js supplies the expanded project state inside the portfolio root.
-The timeline passes the current screenshot stage bounds to rain.js through
-window.projectDive so the project orbit can unwind into the reflection.
-reflection.js samples the selected screenshot directly on a rippling plane.
-The 2D path uses scanlines when WebGL 2 is unavailable. Arrow keys, swipe
-and navigation buttons share one screenshot index. Back restores the
-original scroll position and focus, and Escape dismisses zoom first.
+## Sources
 
-The gallery water canvas sits above the screenshot, with a transparent
-cutout above the contact line. Immersion comes from the difference between
-the current image bounds and the water plane. Contact starts the wave
-packet and spray. Zoom removes the surface and reveals the entire image.
+`swells.py` makes the pond's height texture `swell.png`. `prototype` holds the
+drawings the owner approved and the pages that rendered them. `Rain.blend`,
+`Water.blend`, `water.py`, `encode.py` and `numerals.py` belong to the earlier
+version of the site.
 
-Rain Bead uses an oblate Blender mesh with ten animated shape keys.
-The lens shader adds view-dependent lighting during the opening close-up.
-Section changes keep the content visible and interactive.
+Quicksand Variable is under the OFL. Technology marks are from Simple Icons
+except the generic angle brackets. The forest and rain plates were generated
+for this project.

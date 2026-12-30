@@ -1,3 +1,4 @@
+import {every} from './motion.js?v=1'
 // Layer translucent filaments at different focal depths. The same scroll
 // coordinate drives the broad bend and the faster currents inside it.
 export function ribbons(nature,reduced,target){
@@ -7,18 +8,29 @@ export function ribbons(nature,reduced,target){
  if(!target)nature.after(layer)
  const c=layer.getContext('2d')
  if(!c)return ()=>{}
+ // A tiny copy of the ribbons, stretched over the page, lights the forest.
+ let light,cast
+ if(!target){
+  light=document.createElement('canvas')
+  light.id='ribbon-light';light.setAttribute('aria-hidden','true')
+  light.width=64;light.height=40
+  nature.after(light)
+  cast=light.getContext('2d')
+ }
  // Reuse a small glow surface. Blur each group once, keeping fine lines sharp.
  const glow=document.createElement('canvas')
  const soft=document.createElement('canvas')
  const blur=soft.getContext('2d')
  const brush=glow.getContext('2d')
  let lastWidth,lastHeight
- let previous=-1,priorY=-1
+ let drawn=false,priorY=-1
+ const due=every(.031)
  return (view,t,y,amount)=>{
   layer.style.opacity=amount
-  if(reduced&&previous>=0&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
-  if(!amount||(!reduced&&t-previous<.031&&Math.abs(priorY-y)<1))return
-  previous=t;priorY=y
+  if(light)light.style.opacity=amount*.62
+  if(reduced&&drawn&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
+  if(!amount||!due(t,target||reduced||Math.abs(priorY-y)>=1))return
+  drawn=true;priorY=y
   const vw=target?target.clientWidth:innerWidth, vh=target?target.clientHeight:innerHeight
   lastWidth=vw;lastHeight=vh
   const economy=document.documentElement.classList.contains('economy')
@@ -28,8 +40,10 @@ export function ribbons(nature,reduced,target){
   const scroll=reduced?0:y/vh
   const phase=scroll*.9+t*.135
   const width=Math.min(w,h*1.38)
+  // Only a thin night blue between the ribbons, so the forest stays visible.
   c.globalCompositeOperation='source-over'
-  c.fillStyle='rgba(2,10,24,.72)'
+  if(!target)c.clearRect(0,0,w,h)
+  c.fillStyle=target?'rgba(2,10,24,.72)':'rgba(2,14,38,.40)'
   c.fillRect(0,0,w,h)
   c.globalCompositeOperation='lighter'
   // Streamlines turn in and out of the plane as the camera tracks down.
@@ -75,6 +89,13 @@ export function ribbons(nature,reduced,target){
    band(i-1,width*.19,.22,i===2?'116,231,124':'21,152,219')
   }
   composite(width*.044)
+  if(cast){
+   // Take the light from the broad bands only: smooth, and already blurred.
+   cast.globalCompositeOperation='copy';cast.drawImage(soft,0,0,64,40)
+   // Lean it to blue, because green leaves already push the glow to green.
+   cast.globalCompositeOperation='source-atop'
+   cast.fillStyle='rgba(20,110,235,.62)';cast.fillRect(0,0,64,40)
+  }
   for(let i=0;i<11;i++)band(Math.sin(i*5.63),width*(.019+.011*Math.cos(i)),.155,i%3?'30,190,255':'161,248,126')
   composite(width*.009)
   pen=c
@@ -83,5 +104,6 @@ export function ribbons(nature,reduced,target){
    const off=Math.sin(i*2.13+.04*t)
    band(off,Math.max(.8,width*.002*(1+.62*Math.cos(i))),i%4?.12:.26,i%3?'77,205,255':'174,245,128')
   }
+  return true
  }
 }
