@@ -2,10 +2,11 @@
 #root #experience{position:relative;padding:clamp(6rem,14vh,10rem) 0 0;margin:0;isolation:isolate}
 #root #experience h2{font-size:clamp(40px,5.8vw,102px);text-align:center;letter-spacing:-.055em}
 .position{display:grid;grid-template-columns:59% 41%;align-items:center;position:relative;min-height:105svh;margin:0 auto;max-width:2200px;padding:10vh 0}
-.leaf{position:relative;z-index:1;width:88%;margin-left:-7%;aspect-ratio:1.5;pointer-events:none;filter:drop-shadow(0 32px 34px #0007)}
+.leaf{position:relative;z-index:1;width:88%;margin-left:-7%;aspect-ratio:1.5;pointer-events:none}
+.leaf:after{content:"";position:absolute;z-index:-1;inset:14% 2% -12%;transform:rotate(24deg);background:radial-gradient(closest-side,#0006,#0003 55%,transparent)}
 .leaf:not(.painted) canvas{visibility:hidden}
 .leaf canvas,.leaf:before{position:absolute;inset:0;width:100%;height:100%}
-.leaf:not(.painted):before{content:"";background:url(veins.webp) center/cover;clip-path:ellipse(52% 32% at 44% 50%);transform:rotate(calc(25deg + var(--bend,0deg)))}
+.leaf:is(.near,.lite *):not(.painted):before{content:"";background:url(veins.webp) center/cover;clip-path:ellipse(52% 32% at 44% 50%);transform:rotate(calc(25deg + var(--bend,0deg)))}
 .position:nth-of-type(2) .leaf{grid-column:2;grid-row:1;transform:scaleX(-1);margin-left:19%}
 @font-face{font-family:Editorial;src:url(editorial.woff2) format("woff2");font-style:italic;font-weight:400;font-display:swap}
 .position:nth-of-type(2){grid-template-columns:41% 59%}

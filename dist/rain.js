@@ -1,16 +1,16 @@
 import {contactWave} from './ink.js?v=9'
-import {makeContact} from './contact.js?v=1'
+import {makeContact} from './contact.js?v=2'
 import {ribbons} from './ribbons.js?v=6'
 import {heroWater,orient,stillWater} from './hero.js?v=4'
 import {choosing,makeStack,stackMarkup,stillStack} from './stack.js?v=3'
 import {wetButtons} from './buttons.js?v=3'
 import {camera,frameForest,projectView} from './camera.js?v=5'
 import {pointerWater} from './pointer.js?v=8'
-import {makeLeaf} from './canopy.js?v=7'
+import {makeLeaf} from './canopy.js?v=8'
 import {makeDescent} from './descent.js?v=2'
-import {makePond,pondDepth,pondLine} from './pond.js?v=7'
+import {makePond,pondDepth,pondLine} from './pond.js?v=8'
 import {makeIntro,rain} from './intro.js?v=1'
-import {stand} from './stand.js?v=1'
+import {stand} from './stand.js?v=2'
 import {GRAVITY,decay,pace} from './motion.js?v=1'
 const $=s=>document.querySelector(s)
 const clamp=x=>Math.min(1,Math.max(0,x))
@@ -187,17 +187,23 @@ function start(){
   nearby.disconnect()
   contact.prepare()
   if(reduced)return
-  try{simulate=makePond(sea)}catch(error){console.warn(error)}
-  if(!simulate)backup()
-  sea.addEventListener('webglcontextlost',backup,{once:true})
+  // Not in the same frame, because both compile shaders.
+  setTimeout(()=>{
+   try{simulate=makePond(sea)}catch(error){console.warn(error)}
+   if(!simulate)backup()
+   sea.addEventListener('webglcontextlost',backup,{once:true})
+  },250)
  },{rootMargin:'150% 0px'})
  nearby.observe(footer)
  // The pond is drawn while it can be seen, until the last scene covers it.
+ let filled=false
  function ocean(t,end,drop){
+  // Once ahead of time, so that its shaders are ready when it comes into view.
+  if(!filled&&simulate&&end.top>innerHeight)filled=simulate(t,-1)!==false
   if(end.top>innerHeight||reduced||!simulate||(contact.live?contact.covered:drop.spread===1))return
   const lead=contact.lead
   // Its first ripple runs just ahead of the scene that opens inside.
-  simulate(t,drop.age,lead===null?{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)}:{power:drop.power,glow:.6*Math.min(1,lead*8),lead:lead*pondDepth(innerWidth/end.height)*1.04,splash:0})
+  simulate(t,drop.age,lead===null?{power:drop.power,glow:drop.spread*2*(1-.5*drop.spread)}:{power:drop.power,glow:.6*Math.min(1,lead*8),lead:lead*pondDepth(innerWidth/end.height)*1.04,splash:0,hole:contact.hole,holeY:contact.mark})
  }
  let smoothScroll=scrollY,dt=1/60
  // One screen-space anchor drives the drop and the sea impact.

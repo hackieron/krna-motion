@@ -1,8 +1,13 @@
 /* Forest and ribbons as one scene: forest, light cast on it, ribbons, near leaves. */
-#nature{filter:blur(4px) brightness(.58) saturate(.85)}
+/* Both pictures already hold their blur and darkness (woodland.webp: far 4.4 px,
+   brightness .58, near 1.1 px, .6, both saturation .85), so that nothing has to
+   be filtered again on every frame. */
+:root #nature,:root.economy #nature{filter:none;background:#030b0a}
+:root #nature:before,:root.economy #nature:before{background:url(forest-far.webp) center 27%/cover}
+#nature:after{background:linear-gradient(90deg,#000a0dc9,transparent),linear-gradient(transparent 55%,#000c0fe0)}
 #ribbon-light{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:color-dodge}
 #ribbons{filter:none}
-#foliage{position:fixed;inset:-24px;pointer-events:none;background:url(woodland.webp) center 27%/cover;filter:brightness(.6) saturate(.85) blur(1px);
+#foliage{position:fixed;inset:-24px;pointer-events:none;background:url(forest-near.webp) center 27%/cover;
  mask-image:radial-gradient(ellipse 24% 62% at 0% 55%,#000 30%,transparent),radial-gradient(ellipse 20% 58% at 101% 45%,#000 25%,transparent);opacity:0}
 :root.economy #ribbon-light{display:none}
 
@@ -47,3 +52,8 @@ body:has(dialog[open],.viewer) :is(#far-water,#near-water){display:none}
 #root .theater .live-device:has(img){opacity:1!important}
 @keyframes arrive{0%{scale:.96;opacity:.35}}
 #root .theater:not([data-chapter="0"]) .gyro{transform:rotateX(calc(var(--pitch)*.4)) rotateY(calc(var(--yaw)*.4))}
+
+/* The top bar, see bar.js. */
+#root header{transition:background .4s,border-color .4s,transform .42s cubic-bezier(.22,.8,.3,1)}
+.bar-away #root header{transform:translateY(calc(-100% - 12px));transition:background .4s,border-color .4s,transform .3s cubic-bezier(.5,0,.8,.4)}
+@media(prefers-reduced-motion:reduce){#root header,.bar-away #root header{transition:none}}

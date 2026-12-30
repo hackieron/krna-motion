@@ -36,7 +36,19 @@ export function makeContact({footer,wave,sea,reduced}){
   canvas.addEventListener('webglcontextlost',plain)
   spill.wood.addEventListener('load',()=>{live();changed()})
  }
- let changed=()=>{}
+ let changed=()=>{},warmed=false
+ // Draws everything once, tiny and unseen, so that no shader is new when it counts.
+ function warm(){
+  if(stale)measure()
+  if(!L)return
+  warmed=true
+  letter.mode='sheet';letter.time=9;wide.value=high.value=dry.value=1
+  const all=water(0,0)
+  letter.mode='none';letter.time=wide.value=high.value=dry.value=0
+  spill.draw({width:L.W,height:L.H,unit:L.unit,density:.15,t:0,tall:L.tall,hit,rest:hit,R:.3,zoom:1,near:1,rings:.8,wash:0,opening:true,ribbon:null,sea:null,pond:false,scenePixels:20000,water:all,
+   splash:{age:.3,power:1,size:splashSize(),ball:.2,neck:.5,column:.3,density:.3,coarse:L.tall}})
+ }
+ function show(on){const v=on?'':'hidden';if(canvas.style.visibility!==v)canvas.style.visibility=v}
  function live(){footer.classList.add('live');if(!reduced&&state.open<=0&&!state.settled)footer.classList.add('waiting')}
 
  // Layout: read once, and again when something in the footer changes size.
@@ -67,7 +79,7 @@ export function makeContact({footer,wave,sea,reduced}){
  const letter={mode:'none',time:0,path:null}
  const wide=spring({rate:10,damping:.42}),high=spring({rate:8.6,damping:.40}),dry=spring({rate:7.5,damping:1}),jig=spring({rate:17,damping:.16})
  const lit=Array.from({length:FIELDS},()=>spring({rate:13,damping:1})),bad=Array.from({length:FIELDS},()=>spring({rate:10,damping:1}))
- const rise=tones.map(()=>spring({rate:13,damping:.38})),grip=spring({rate:14,damping:.5}),swell=tones.map(()=>spring({rate:16,damping:.4}))
+ const rise=tones.map(()=>spring({rate:13,damping:.62})),grip=spring({rate:14,damping:.5}),swell=tones.map(()=>spring({rate:16,damping:.4}))
  const a=new Float32Array(BLOBS*4),b=new Float32Array(BLOBS*4),beads=new Float32Array(48)
  let sheet='open',wanted=null,strips=[]
  // How the ripple grows: with the splash at first, then over everything.
@@ -273,6 +285,9 @@ export function makeContact({footer,wave,sea,reduced}){
   // The pond keeps the drop until the letter has gone back into it.
   get hold(){return self.live&&onScreen()&&(state.open>.02||letter.mode!=='none')},
   get skip(){return self.live&&state.settled},
+  // How far the ripple has opened: the pond inside it cannot be seen.
+  get mark(){return hit[1]},
+  get hole(){return self.live&&wash===0?reach(state.open):0},
   get lead(){return self.live&&going>=0?reach(state.open):null},
   // Drops for the pointer, and the sheet it can dip into, in window coordinates.
   touch(top){
@@ -286,6 +301,7 @@ export function makeContact({footer,wave,sea,reduced}){
    if(end.top>=H||end.bottom<=0){
     // Out of sight it goes back to the start at once, unless something was written.
     if(state.open>0||letter.mode!=='none'){state.open=0;state.settled=false;wash=0;going=0;crown=null;for(const r of rise)r.value=r.velocity=0;if(letter.mode!=='gone')letter.mode='none';footer.classList.remove('opening');if(self.live&&!reduced)footer.classList.add('waiting')}
+    if(self.live&&!reduced){show(false);if(!warmed&&letter.mode==='none')warm()}
     arrived=0;return
    }
    if(stale)measure()
@@ -335,8 +351,13 @@ export function makeContact({footer,wave,sea,reduced}){
    const dryness=letter.mode==='sheet'?smooth(.55,.95,dry.value):0
    // Until the water has parted for them, the fields have their own background.
    css('--wet',letter.mode==='sheet'?smooth(.5,.9,dry.value).toFixed(2):'0')
+   // The example texts wait until the patch is as wide as they are.
+   css('--hint',letter.mode==='sheet'?max(state.settled?1-smooth(.2,.45,dry.value):0,smooth(.93,.99,dry.value)).toFixed(2):'1')
    css('--ready',state.settled||letter.mode==='gone'?'1':dryness.toFixed(2))
    footer.classList.toggle('ready',state.settled||letter.mode==='gone'||dryness>.5)
+   // Nothing has fallen yet: this canvas would be empty, the page itself shows.
+   if(state.open===0&&going<=0&&letter.mode==='none'&&!crown){show(false);css('--hint','1');return}
+   show(true)
    const moving=state.open<END||going<0||letter.mode!=='sheet'&&letter.mode!=='gone'||letter.time<1.6||wash>0&&wash<1
    // At rest a slower picture is enough, and slower still while someone types.
    if(!(busy&&!moving?slow(t,false):moving?true:due(t,false)))return
@@ -372,7 +393,7 @@ export function makeContact({footer,wave,sea,reduced}){
    if(sheet==='open'){letter.mode='sheet';letter.time=9;wide.value=high.value=dry.value=1}
    letterStep(0);lit.forEach((q,i)=>q.value=footer.querySelectorAll('.letter .field :is(input,textarea)')[i]===document.activeElement?1:0)
    bad.forEach((q,i)=>q.value=footer.querySelectorAll('.letter .field :is(input,textarea)')[i]?.getAttribute('aria-invalid')==='true'?1:0)
-   css('--wet',sheet==='open'?'1':'0');css('--ready','1')
+   css('--wet',sheet==='open'?'1':'0');css('--ready','1');css('--hint','1')
    origin=s.t;self.paint({...s,dt:0},false)
   }
  }

@@ -77,7 +77,7 @@ predate the ribbon and colour decisions.
 - [x] **Contact** (added by the owner, build between steps 5 and 6). Ripple-shaped
   scene change, camera glide, and a drop that leaps back and becomes the contact
   form. See "Contact section" below.
-- [ ] **6. Polish.** Phone pass, lite, reduced motion and fallback pass, asset
+- [x] **6. Polish.** Phone pass, lite, reduced motion and fallback pass, asset
   size (`rain.webp`, `deck.glb`, `veins.webp`), pre-blurred background, baked
   leaf shadow, full scroll check both ways, updated `RAIN.md`. List unused files
   for the owner to approve before deleting any.
@@ -422,3 +422,32 @@ next step needs, what is untested.
 - Untested: any real GPU or phone, a real on-screen keyboard, autofill, Safari, Firefox, a
   screen reader, and whether the first use of the new shaders causes a hitch.
 - Unused by the site, in addition to the list in step 5: nothing new.
+
+### Step 6, polish
+
+- **Top bar** (asked for by the owner): `bar.js` hides it on the way down. It returns on
+  the way up, with the mouse at the top edge, for keyboard focus and with its menu open.
+- **Projects:** the device begins to turn away while its text fades with the scroll, and
+  goes on from there when the project changes. The ring is empty for about one frame in
+  strips of 0.05 to 0.08 s, before it was about three.
+- **Contact:** example texts wait until their patch is wide enough, drops settle without
+  touching, and the email example fits at 844 px. Its canvas stays off until the drop falls.
+- **Cost:** `pond.js` skips what the ripple covers. Shaders of the pond and the last scene
+  draw once ahead of time, so their first use does not fall into the splash. Forest blur
+  and darkness are baked (`forest-far.webp`, `forest-near.webp`), and the leaf has a plain
+  shadow, so neither is filtered on every frame. Economy and lite now show the same dark
+  blurred forest as everyone else.
+- Whole frame on the software renderer, phone, before and after (two single runs; the
+  crown was slower in the second): hero 386, 397; pond 550, 452; crown 569, 614; column
+  647, 573; ripple over everything 735, 563; splat 250, 212; form at rest 144, 115.
+  Measured before the forest was baked.
+- **Size**, uncompressed, desktop before 4.62 MB for the first screen, now 4.00 on a phone:
+  `veins.webp` waits until the leaves are near and `hoop.webp`, never visible, is not
+  loaded. `weather0.webp` loads only when the opening plays. `deck.glb` stays: it is 633 KB
+  on disk and 211 KB as sent.
+- Checked: scroll both ways on desktop and phone, lite, reduced motion, no WebGL 2, and in
+  `tools/contact.js` keys, reverse, hash (phone), reverse, resize, focus, variants, plain,
+  hash (desktop). Not checked: a real GPU or phone, Safari, Firefox.
+- **Unused files, for the owner to approve before deleting:** `tide.mp4` 6.8 MB, `swell.mp4`
+  1.6 MB, `rain.webp` 1.4 MB, `assets/LightFlow-rain.js` 0.4 MB, `liquid.js`. Only named in
+  the compiled stylesheet and not loaded: `prism.webp`, `spectrum.webp`, `hoop.webp`, 0.6 MB.

@@ -68,7 +68,7 @@
   background:rgba(4,16,24,calc(.86*(1 - var(--wet))));border:1px solid rgba(190,240,245,calc(.45*(1 - var(--wet))));border-radius:24px;outline:0;
 }
 #contact .field textarea{height:clamp(128px,24.5svh,222px);padding-top:clamp(14px,2.2svh,22px);padding-bottom:14px;overflow:auto;scrollbar-width:thin;scrollbar-color:#7dcfd066 transparent}
-#contact .field ::placeholder{color:#a9c6cb;opacity:1}
+#contact .field ::placeholder{color:#a9c6cb;opacity:var(--hint,1)}
 #contact .field :is(input,textarea):focus-visible{outline:2px solid #7dfbe6;outline-offset:1px}
 /* A focused patch glows by itself. High contrast modes still get an outline. */
 #contact.live .field :is(input,textarea):focus-visible{outline:2px solid rgba(125,251,230,calc(1 - var(--wet)*.62));outline-offset:-5px;border-radius:20px}
@@ -144,4 +144,9 @@
 @media(min-width:821px) and (max-width:1280px){
   #contact .field:not(.words) .wrong{top:auto;bottom:-15px;z-index:1}
   #contact .field:not(.words) input{padding-right:12px}
+}
+@media(min-width:821px) and (max-width:1000px){
+  #contact .field:not(.words) input{padding-left:14px;padding-right:6px}
+  #contact .field:not(.words) label{padding-left:14px}
+  #contact .field:not(.words) ::placeholder{font-size:14px;letter-spacing:-.02em}
 }

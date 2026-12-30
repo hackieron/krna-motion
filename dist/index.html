@@ -21,22 +21,25 @@
     <link rel="preload" href="./assets/inter-latin-wght-normal-B-_oQOMI.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" href="./mark.svg" />
     <title>Kier Russel Albania — Full Stack Developer</title>
-    <link rel="preload" href="./weather0.webp" as="image">
     <script>
       if (new URLSearchParams(location.search).get('performance') === 'lite') {
         document.documentElement.classList.add('lite', 'economy')
+      } else if (!location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // The sky of the opening, which only plays here.
+        document.head.append(Object.assign(document.createElement('link'), {rel: 'preload', href: './weather0.webp', as: 'image'}))
       }
     </script>
-    <link rel="stylesheet" href="./rain.css?v=14">
-    <script type="module" src="./assets/index-water.js?v=2"></script>
-    <script type="module" src="./rain.js?v=30"></script>
+    <link rel="stylesheet" href="./rain.css?v=15">
+    <script type="module" src="./assets/index-water.js?v=3"></script>
+    <script type="module" src="./rain.js?v=31"></script>
     <script type="module" src="./form.js?v=1"></script>
+    <script type="module" src="./bar.js?v=1"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-BiwJYmu8.css">
-    <link rel="stylesheet" href="./forest.css?v=7">
+    <link rel="stylesheet" href="./forest.css?v=10">
     <link rel="stylesheet" href="./surface.css?v=2">
     <link rel="stylesheet" href="./mist.css">
-    <link rel="stylesheet" href="./ink.css?v=4">
-    <link rel="stylesheet" href="./hero.css?v=2">
+    <link rel="stylesheet" href="./ink.css?v=5">
+    <link rel="stylesheet" href="./hero.css?v=4">
     <link rel="stylesheet" href="./stack.css?v=1">
     <style>
       #portfolio-summary {

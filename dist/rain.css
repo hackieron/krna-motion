@@ -67,6 +67,7 @@ body #root h1{font-size:min(13vw,76px)}
 #root .current,#root #fall{filter:none}
 body #root .lower:not(:has(#pool)) .skills{display:block}
 #root .orbit-mark{visibility:hidden}
+#root .signet{display:none}
 #root .current{opacity:var(--orbit,0)}
 #root #fall{opacity:var(--flow,0)}
 #root #experience h2{position:relative;z-index:2}

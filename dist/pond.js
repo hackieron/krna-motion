@@ -91,7 +91,14 @@ vec3 environment(vec3 v,float blur){
  float sun=max(0.,dot(v,normalize(vec3(.36,.24,1.))));
  return s*s*1.48+vec3(1.,.99,.95)*(.55*pow(sun,34.)+3.8*pow(sun,460.));
 }
+uniform float holeY,hole;
 void main(){
+ // Inside the ripple the next scene covers the pond. Same shape as in spill.js,
+ // with room for its wavy edge and for what it bends.
+ if(hole>.12){
+  vec2 q=vec2((gl_FragCoord.x/(size*aspect)-.5)*aspect,1.-gl_FragCoord.y/size-holeY);
+  if(length(q*vec2(1.,mix(3.1,1.25,smoothstep(.15,1.15,hole))))<hole*.84-.06){color=vec4(0);return;}
+ }
  vec2 p=world.xz;
  vec3 eye=normalize(vec3(0.,1.,0.)-world);
  // Raised water is stretched smooth, or the fine ripples would run down it in streaks.
@@ -235,7 +242,7 @@ export function makePond(canvas){
  gl.enable(gl.DEPTH_TEST)
  gl.enable(gl.BLEND)
  gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
- return (t,age,{power=1,glow=0,lead=0,splash=1}={})=>{
+ return (t,age,{power=1,glow=0,lead=0,splash=1,hole=0,holeY=.7}={})=>{
   if(loaded!==2||gl.isContextLost())return false
   const aspect=canvas.clientWidth/canvas.clientHeight
   const h=Math.min(1080,Math.round(canvas.clientHeight*Math.min(1.35,devicePixelRatio)),Math.round(Math.sqrt((document.documentElement.classList.contains("economy")?280000:mobile?460000:1120000)/aspect)))
@@ -244,7 +251,7 @@ export function makePond(canvas){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   for(const [p,at] of passes){
    gl.useProgram(p)
-   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age,reach:pondDepth(aspect),power,glow,lead,splash}))gl.uniform1f(at(k),v)
+   for(const [k,v] of Object.entries({aspect,size:h,clock:t,age,reach:pondDepth(aspect),power,glow,lead,splash,hole,holeY}))gl.uniform1f(at(k),v)
    gl.uniform1i(at('sky'),1)
    if(p===mesh)gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0)
    else if(age>0&&age<1.2&&splash)gl.drawArrays(gl.POINTS,0,power>.9?91:27)

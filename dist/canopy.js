@@ -154,7 +154,7 @@ function paintLive(canvas,index){
  for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR)
  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
  let ready=0,width=0
- for(const [unit,url] of ['veins.webp','woodland.webp'].entries()){
+ nearby(canvas,()=>{for(const [unit,url] of ['veins.webp','woodland.webp'].entries()){
   const img=new Image()
   img.onload=()=>{
    gl.activeTexture(gl.TEXTURE0+unit)
@@ -165,7 +165,7 @@ function paintLive(canvas,index){
    if(++ready===2&&matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(()=>dispatchEvent(new Event('resize')))
   }
   img.src=url
- }
+ }})
  return s=>{
   if(ready<2||gl.isContextLost())return false
   const most=document.documentElement.classList.contains('economy')?660:1500
@@ -193,13 +193,21 @@ function paintLive(canvas,index){
   return true
  }
 }
+// The picture of the leaf is large, so it waits until the page comes closer.
+function nearby(canvas,load){
+ const el=canvas.closest('.leaf')||canvas,watch=new IntersectionObserver(entries=>{
+  if(!entries.some(e=>e.isIntersecting))return
+  watch.disconnect();el.classList.add('near');load()
+ },{rootMargin:'250% 0px'})
+ watch.observe(el)
+}
 // The same blade in narrow slices of the picture, without WebGL 2.
 function paintPlain(canvas,index){
  const c=canvas.getContext('2d')
  if(!c)return null
  const img=new Image()
  img.onload=()=>dispatchEvent(new Event('resize'))
- img.src='veins.webp'
+ nearby(canvas,()=>{img.src='veins.webp'})
  let last
  return s=>{
   if(!img.naturalWidth)return false
