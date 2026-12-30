@@ -1,4 +1,4 @@
-import {reflection} from './reflection.js'
+import {reflection} from './reflection.js?v=2'
 const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
 export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
  const {useState,useRef,useLayoutEffect}=React
@@ -36,7 +36,7 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
    const original=history.state
    history.pushState({...original,waterProject:id},'',location.href)
    const start=performance.now()
-   let leave=0,initial=1,frame,prev=0,impact=0
+   let leave=0,initial=1,frame,prev=0,impact=0,landing=0,touched=false
    function reverse(){
     if(leave)return
     leave=performance.now();initial=state.progress
@@ -69,38 +69,56 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
      html.style.setProperty('--retreat',1-ease(p/.44))
      html.style.setProperty('--dive',p)
      el.style.setProperty('--show',reveal)
-     el.style.setProperty('--pool',ease((p-.41)/.36))
+     el.style.setProperty('--pool',ease((p-.39)/.2))
      el.style.setProperty('--read',ease((p-.62)/.38))
-     move(screen,fromScreen,ease(p/.74),-8)
+     move(screen,fromScreen,ease(p/.53),-8)
      move(title,fromTitle,ease(p/.88),0)
      title.style.opacity=ease((p-.09)/.35)
     }
-    if(prev<.59&&p>=.59)impact=now
     prev=p
-    if(model.splash){impact=now;model.splash=false}
-    if(!reduced&&impact===now&&p>.46){
-     // Ballistic spray starts at the two wet lower corners.
-     const width=find('.dive-image').clientWidth
-     for(let i=0;i<22;i++){
-      const bead=document.createElement('i')
-      bead.className='dive-spray'
-      const dir=i%2?1:-1,k=(i*17%23)/23
-      const height=(.28+k)*Math.min(62,r.height*.16)
-      const travel=dir*(.26+(i*7%13)/13)*Math.min(72,r.width*.16)
-      const size=2+(i%6)
-      bead.style.cssText='width:'+size+'px;height:'+size+'px;left:calc(50% + '+dir*width*(.37+k*.12)+'px)'
-      stage.append(bead)
-      const frames=Array.from({length:15},(_,j)=>{
-       const a=j/14
-       return {transform:'translate('+travel*a+'px,'+(-height*4*a*(1-a))+'px) scale('+(1-.56*a)+')',opacity:Math.min(1,a*9,(1-a)*6)}
-      })
-      const animation=bead.animate(frames,{duration:360+240*k,delay:i%4*28,fill:'both'})
-      animation.onfinish=()=>bead.remove()
-     }
+    const img=find('.dive-image')
+    const zoomed=el.classList.contains('magnified')
+    if(model.splash){
+     landing=0;impact=0;touched=false;model.splash=false
     }
-    if(p>.4&&r.bottom>0&&!el.classList.contains('magnified')){
-     const age=reduced?4:Math.max(0,(now-impact)/1000)
-     draw(find('.dive-image'),reduced?0:now*.001,age,reduced?0:1)
+    if(zoomed){
+     img.style.translate='';img.style.opacity=''
+    }else if(img.naturalWidth){
+     if(!landing)landing=now
+     const depth=Math.max(6,Math.min(14,img.clientHeight*.026))
+     const change=!!model.direction
+     const approach=reduced?1:change?ease((now-landing)/320):ease((p-.48)/.19)
+     const height=depth*(3*approach-2)
+     if(!leave&&!touched&&height>=0&&p>.5){
+      impact=now;touched=true
+     }
+     const elapsed=impact?(now-impact)*.001:0
+     const bounce=reduced||!touched?0:depth*.45*Math.sin(19*elapsed)*Math.exp(-5.6*elapsed)
+     const offset=change&&!reduced?(1-ease((now-landing)/185))*model.direction*36:0
+     img.style.translate=offset+'px '+(height+bounce)+'px'
+     img.style.opacity=change&&!reduced?ease((now-landing)/160):1
+     if(!reduced&&impact===now){
+      const width=img.clientWidth
+      for(let i=0;i<14;i++){
+       const bead=document.createElement('i')
+       bead.className='dive-spray'
+       const dir=i%2?1:-1,k=(i*17%23)/23
+       const height=(.28+k)*Math.min(26,r.height*.072)
+       const travel=dir*(.26+(i*7%13)/13)*Math.min(43,r.width*.09)
+       const size=1.5+(i%4)
+       bead.style.cssText='width:'+size+'px;height:'+size+'px;left:calc(50% + '+dir*width*(.481+k*.024)+'px)'
+       stage.append(bead)
+       const frames=Array.from({length:15},(_,j)=>{
+        const a=j/14
+        return {transform:'translate('+travel*a+'px,'+(-height*4*a*(1-a))+'px) scale('+(1-.56*a)+')',opacity:Math.min(1,a*9,(1-a)*6)}
+       })
+       const animation=bead.animate(frames,{duration:360+240*k,delay:i%4*28,fill:'both'})
+       animation.onfinish=()=>bead.remove()
+      }
+     }
+     if(p>.39&&r.bottom>0){
+      draw(img,reduced?0:now*.001,elapsed,reduced||!touched?0:1)
+     }
     }
     frame=requestAnimationFrame(tick)
    }
@@ -118,13 +136,6 @@ export function surfaceComponent(React,ui,projects,Prev,Next,Arrow){
   useLayoutEffect(()=>{
    const model=control.current
    model.splash=true
-   const el=ref.current
-   if(model.direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-    el.querySelector('.dive-image').animate([
-     {transform:'translate('+model.direction*34+'px,10%) rotate('+model.direction*3+'deg)',opacity:.24},
-     {transform:'translate(0,-2%)',opacity:1,offset:.76},{transform:'none'}
-    ],{duration:560,easing:'cubic-bezier(.2,.65,.3,1)'})
-   }
    const next=new Image();next.src=shots[(index+1)%shots.length].src
   },[index])
   const arrow=(dir,Icon)=>jsx('button',{className:'round dive-nav '+(dir<0?'prev':'next'),onClick:()=>step(dir),'aria-label':dir<0?'Previous screenshot':'Next screenshot',children:jsx(Icon,{})})

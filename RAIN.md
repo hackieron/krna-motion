@@ -51,3 +51,8 @@ reflection.js samples the selected screenshot directly on a rippling plane.
 The 2D path uses scanlines when WebGL 2 is unavailable. Arrow keys, swipe
 and navigation buttons share one screenshot index. Back restores the
 original scroll position and focus, and Escape dismisses zoom first.
+
+The gallery water canvas sits above the screenshot, with a transparent
+cutout above the contact line. Immersion comes from the difference between
+the current image bounds and the water plane. Contact starts the wave
+packet and spray. Zoom removes the surface and reveals the entire image.

@@ -68,3 +68,11 @@ body #root .dive-text :is(p,li){font-size:clamp(15px,1.15vw,19px);line-height:1.
 .dive-1 .wet-control>.control-water{filter:hue-rotate(188deg) saturate(1.05)}
 .dive-2 .wet-control>.control-water{filter:hue-rotate(68deg) saturate(.82)}
 .dive-spray{position:absolute;bottom:0;pointer-events:none;border-radius:50%;background:radial-gradient(circle at 32% 22%,white,transparent 36%,#0004 58%,var(--accent));box-shadow:inset 0 0 1px white,0 1px 3px #0008}
+
+/* Keep the rear of the pool behind the image via the shader cutout.
+   The near lip and the refracted strip cover the image's bottom edge. */
+.dive-stage{isolation:isolate}
+.dive-water{z-index:1}
+.dive .dive-nav,.dive-spray{z-index:2}
+.dive:not(.magnified) .dive-image{border-radius:5px 5px 0 0;box-shadow:0 -7px 42px #0003}
+.dive.magnified .dive-image{translate:none!important;opacity:1!important}
