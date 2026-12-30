@@ -1,7 +1,8 @@
 import {controls} from './buttons.js?v=3'
+import {ringAt} from './hero.js?v=1'
 // Hit test the simulated surface rather than the rectangular canvas.
 function surface(s,x,y){
- const {leaf,parts,open,orbit,phase,span,view,t}=s
+ const {leaf,parts,open,ring}=s
  let best=30,target
  function check(cx,cy,r){
   const d=Math.hypot(x-cx,y-cy),gap=d-r
@@ -14,16 +15,10 @@ function surface(s,x,y){
  else if(open>.02){
   for(let i=0;i<parts.length;i+=3)check(parts[i],parts[i+1],parts[i+2])
   if(open<.55)check(s.x,s.y,s.size*.4*(1-open/.55))
- }else if(orbit>.001){
-  function at(a){
-   const r=span*(.303+orbit*(.025*Math.sin(3*a-1.71*t)+.015*Math.sin(5*a-2.3*t)))
-   return [r*Math.cos(a),r*(view.tilt*Math.sin(a)+view.bank*Math.cos(a))]
-  }
-  const [ox,oy]=at(phase)
-  for(let i=-90;i<=90;i++){
-   const a=phase+Math.PI*orbit*i/90,[dx,dy]=at(a)
-   const w=span*(.036+.013*Math.sin(3*a-2.6*t)+.007*Math.cos(5*a-t))
-   check(s.x+dx-ox,s.y+dy-oy,s.size*.42+(w-s.size*.42)*Math.sqrt(orbit))
+ }else if(ring){
+  for(let i=0;i<150;i++){
+   const [cx,cy,r]=ringAt(i/150*Math.PI*2,ring)
+   check(ring.x+cx,ring.y+cy,r)
   }
  }else if(s.opacity>.2)check(s.x,s.y,s.size*.41)
  if(y>s.pond&&s.pond<innerHeight)return {x,y,gap:-6}

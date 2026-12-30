@@ -1,8 +1,9 @@
-import {contactWave} from './ink.js?v=6'
-import {ribbons} from './ribbons.js?v=4'
+import {contactWave} from './ink.js?v=7'
+import {ribbons} from './ribbons.js?v=5'
+import {heroWater,ringAt,stillWater} from './hero.js?v=1'
 import {wetButtons} from './buttons.js?v=3'
 import {camera,frameForest,projectView} from './camera.js?v=3'
-import {pointerWater} from './pointer.js?v=2'
+import {pointerWater} from './pointer.js?v=3'
 import {makeLeaf} from './canopy.js?v=6'
 import {liquid} from './liquid.js?v=13'
 import {decay,pace} from './motion.js?v=1'
@@ -123,7 +124,7 @@ function software(canvas){
  stamp.width=stamp.height=256
  const brush=stamp.getContext('2d')
  let painted=false
- return ({x,y,time:t,orbit,phase,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
+ return ({x,y,time:t,scale,fall,split,radius,parts,motion,wrap,axes,view})=>{
   const w=innerWidth,h=innerHeight
   const ratio=economy()?Math.min(.75,850/Math.max(w,h)):1
   const cw=Math.round(w*ratio),ch=Math.round(h*ratio)
@@ -131,7 +132,7 @@ function software(canvas){
   c.setTransform(cw/w,0,0,ch/h,0,0)
   c.clearRect(0,0,w,h)
   if(!drop.naturalWidth)return
-  if(!orbit&&!split&&!wrap){
+  if(!split&&!wrap){
    const width=radius*2.38
    c.drawImage(drop,x-width/2,y-width/2,width,width)
    return
@@ -166,26 +167,18 @@ function software(canvas){
     const width=axes[3]*(1+.29*cos(wave)+.2*sin(4*wave))
     disc(x+dx,y+dy,radius+(width-radius)*Math.sqrt(wrap))
    }
-  }else if(fall&&!orbit){
+  }else if(fall){
    for(let i=0;i<=20;i++){
     const u=i/20,d=radius*fall*2.4*u
     const theta=motion+.46*sin(t*2)*u
     disc(x-d*cos(theta),y-d*sin(theta),radius*(1-.82*u*fall))
-   }
-  }else if(orbit){
-   const path=a=>.303+orbit*(.025*sin(3*a-1.71*t)+.015*sin(5*a-2.3*t))
-   for(let i=-110;i<=110;i++){
-    const a=phase+PI*orbit*i/110,v=.59*fall*i/110
-    const dx=orbit?path(a)*cos(a)-path(phase)*cos(phase):fall*(.023*sin(v*9-2*t)+.009*sin(v*21-3*t))
-    const dy=orbit?view.tilt*(path(a)*sin(a)-path(phase)*sin(phase))+view.bank*dx:v
-    disc(x+scale*dx,y+scale*dy,radius*(1-orbit-fall)+scale*(orbit+fall)*(.036+.009*sin(a*3+v*12-t*2)))
    }
   }else{
    disc(x,y,radius)
    for(let i=0;i<parts.length;i+=3)disc(parts[i],parts[i+1],parts[i+2])
   }
   c.clip()
-  if(!orbit&&!wrap){
+  if(!wrap){
    c.translate(x,y)
    c.rotate(motion)
    c.drawImage(stamp,-radius*(1.55+3.5*fall),-radius*(1.7+fall),radius*(3.1+4.2*fall),radius*(3.4+2*fall))
@@ -206,12 +199,19 @@ function start(){
  const root=$('#root'),nature=add(document.body,'div','nature')
  document.body.prepend(nature)
  const currents=ribbons(nature,reduced)
+ // Leaves at both edges stand in front of the ribbons.
+ const foliage=add(document.body,'div','foliage')
+ $('#ribbons').after(foliage)
  const showers=surface($('footer'),'showers')
  const travel=$('.travel')
  const chapterView=projectView($('.theater'),reduced)
  let canvas=add(document.body,'canvas','water-body')
  canvas.setAttribute('aria-hidden','true')
  root.before(canvas)
+ const theater=$('.theater')
+ const far=add(document.body,'canvas','far-water')
+ far.setAttribute('aria-hidden','true')
+ canvas.before(far)
  let render
  try{if(!lite)render=liquid(canvas)}catch(error){
   console.warn(error)
@@ -249,9 +249,40 @@ function start(){
  const shared=add(grid,'div','shared-tools')
  shared.setAttribute('aria-label','Tools used across all three groups')
  ;[12,14,16].forEach((i,group)=>technology(shared,i,group))
+ const ribbonLayer=$('#ribbons')
+ // The ring keeps to the device, wherever the layout puts it.
+ const upright=()=>innerWidth<=760&&innerHeight>innerWidth
+ const ringSize=side=>side*(upright()?.48:.565)
+ function ringPlace(box){return {x:box.left+box.width*(upright()?.5:.47),y:box.top+box.height*(upright()?.485:.505)}}
+ // A small project label beside the arrows, inside the button it describes.
+ let labelTop=1e5
+ function label(){
+  const frame=$('.focus-project'),arrows=$('.reel')
+  if(!frame||!arrows)return
+  const a=arrows.getBoundingClientRect(),b=travel.getBoundingClientRect()
+  const tall=upright()
+  // The layout boxes, without the idle float of the button.
+  travel.style.setProperty('--label-x',(tall?a.left+a.width/2:a.left-26)-b.left-frame.offsetLeft+'px')
+  labelTop=(tall?a.top-26-innerHeight*.03:a.top+a.height/2-10)-theater.getBoundingClientRect().top
+  travel.style.setProperty('--label-y',(tall?a.top-26:a.top+a.height/2)-b.top-frame.offsetTop+'px')
+ }
+ label()
+ new ResizeObserver(label).observe(theater)
+ document.fonts.ready.then(label)
+ function stillRing(picture){
+  const place=()=>{
+   const a=theater.getBoundingClientRect(),b=travel.getBoundingClientRect()
+   const {x,y}=ringPlace({left:b.left-a.left,top:b.top-a.top,width:b.width,height:b.height})
+   picture.show({x,y,scale:ringSize(b.width)})
+  }
+  place()
+  new ResizeObserver(place).observe(theater)
+ }
  // Lite pages use the static leaf and bead artwork and only repaint on resize.
  if(lite){
   canvas.remove()
+  stillRing(stillWater(far,theater))
+  far.remove()
   const footer=$('footer')
   const wave=contactWave(footer,true)
   const resize=new ResizeObserver(()=>{
@@ -259,17 +290,20 @@ function start(){
    wave(0,.7,1)
   })
   resize.observe(footer)
+  nature.style.setProperty('--forest',1)
   const forest=new IntersectionObserver(entries=>{
    for(const entry of entries){
     const show=entry.isIntersecting
-    nature.style.setProperty('--forest',show?1:0)
-    $('#ribbons').style.visibility=show?'hidden':'visible'
+    for(const id of ['ribbons','ribbon-light','foliage'])$('#'+id).style.visibility=show?'hidden':'visible'
    }
   })
   forest.observe($('#experience'))
   return
  }
  const parts=new Float32Array(items.length*3)
+ const ring=heroWater(far,theater)
+ // Page columns the ring keeps between, so spray stays off the project text.
+ const lane=[-.1,1.1]
  let metrics=[]
  function measure(){
   metrics=items.map(({node,group})=>{
@@ -410,12 +444,9 @@ function start(){
   const orbit=travel?(1-release)*ease((clock-5.62)/1.78):0
 
   const side=stage?.width||W*.6
-  const phase=t*.72+smoothScroll/H*1.3
-  const ox=stage?stage.left+side*.5:W*.5
-  const oy=stage?stage.top+stage.height*.5:H*.5
   const path=clamp((H*1.28-(project?.bottom||0))/Math.max(H,g.top-(project?.bottom||0)+H*.44))
-  let x=mix(ox+side*.44*cos(phase),W*(.28+.13*sin(path*tau+t*.44)),release)
-  let y=mix(oy+side*(.36*sin(phase)-.09*cos(phase)),H*(.49-.19*sin(path*PI)+.025*sin(t*2)),release)
+  let x=mix(stage?stage.left+side*.3:W*.5,W*(.28+.13*sin(path*tau+t*.44)),release)
+  let y=mix(stage?stage.top+side*.75:H*.5,H*(.49-.19*sin(path*PI)+.025*sin(t*2)),release)
   x=mix(x,W*.5,approach)
   y=mix(y,H*.68,approach)
   const cy=mix(H*.68,H*.31,enter)* (1-leave)+H*.39*leave
@@ -426,7 +457,8 @@ function start(){
   const view=camera(clock,release,path,enter,leave,leaf.arrival,leaf.flight,coast,age,reduced)
   chapterView(view,t,orbit,open,dt)
   canvas.style.setProperty('--saturation',.5+.55*view.tint)
-  frameForest(nature,view)
+  frameForest(nature,view);frameForest(foliage,view)
+  foliage.style.opacity=.85*ribbonLayer.style.opacity
   currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
   if(!reduced && end.top<H){
    const pivot=impact
@@ -443,7 +475,7 @@ function start(){
   y=mix(y,leaf.y,fall)
   x=mix(x,W*.5,W<=820?ease((coast-.4)/.6):coast)
   y=mix(y,end.top+seaY*end.height,coast)
-  nature.style.setProperty('--forest',ease((H*1.65-g.top)/H))
+  nature.style.setProperty('--forest',ease((clock-4.4)/1.18))
   let size=mix(Math.min(W*.16,100),Math.max(42,side*.123),orbit)
   size=mix(size,Math.min(W*.38,196),approach*(1-fall))
   if(W<760)size=mix(size,40,nearText)
@@ -461,21 +493,37 @@ function start(){
    x=Math.min(W-size*.4,Math.max(size*.4,x))
    y=Math.min(H-size*.4,Math.max(size*.4,y))
   }
-  // Open the existing loop at the top, then lower both ends into the pool.
+  // Opening a project lowers the ring into the pool under the screenshot.
   const dive=window.projectDive
   const sink=ease(((dive?.progress||0)-.04)/.68)
-  const angle=mix(phase,PI*.5+tau*Math.round((phase-PI*.5)/tau),sink)
-  const radial=.303+orbit*(.025*sin(3*angle-1.71*t)+.015*sin(5*angle-2.3*t))
-  const span=mix(side*1.46*view.zoom,(dive?.width||side)*1.08,sink)
-  view.tilt=mix(view.tilt,.13,sink)
-  view.bank*=1-sink
-  const loop=orbit*(1-.68*sink)
-  const centerX=mix(ox,dive?.center||ox,sink)+span*radial*cos(angle)
-  const centerY=mix(oy,dive?.line||oy,sink)+span*radial*(view.tilt*sin(angle)+view.bank*cos(angle))
-  // Keep the anchor on the arc's midpoint; shift the entire path as
-  // the arc rolls back into the travelling drop.
-  x=mix(x,centerX,orbit)
-  y=mix(y,centerY,orbit)
+  const gone=ease(((dive?.progress||0)-.47)/.25)
+  const chapter=upright()||dive?0:+theater.dataset.chapter
+  const columns=[chapter===2?.48:-.1,chapter%2?.565:1.1]
+  for(let i=0;i<2;i++)lane[i]=mix(lane[i],columns[i],reduced?1:decay(5,dt))
+  const zoomed=ringSize(side)*(1+.35*(view.zoom-1))
+  const home=stage?ringPlace(stage):{x,y}
+  // The device grows between the hero and the projects, so make room for it.
+  const shown=reduced?0:ease(smoothScroll/(H*.8))
+  home.y+=side*(upright()?.015:.06)*shown
+  const state={
+   W,H,time:reduced?2:t,grown:orbit,opacity:ease(orbit/.08)*(1-gone),
+   x:mix(home.x,dive?.center||home.x,sink),y:mix(home.y,dive?.line||home.y,sink),
+   scale:mix(zoomed*(1-.04*shown),(dive?.width||side)*.47,sink),
+   tilt:mix(.66+.05*sin(t*.23)+.2*(view.tilt-.81),.13,sink),
+   lean:mix(.12+.05*sin(t*.17)+.16*view.pan,0,sink),yaw:.12*view.pan,
+   anchor:PI*.8,ball:size*.42/zoomed,pin:orbit<1?{x,y,hold:orbit}:null,
+   lane:[lane[0]*W,lane[1]*W],
+   rest:dive?1e5:upright()&&shown>.5?H*.55:labelTop+(stage?theater.getBoundingClientRect().top:0),
+   project:theater.classList.contains('color-1')?1:theater.classList.contains('color-2')?2:0,
+   frame:$('.live-device')?.getBoundingClientRect(),solid:1-sink,
+   ribbons:ribbonLayer,camera:{pan:view.pan,pitch:view.pitch,zoomed:1.09+.23*(view.zoom-1)},
+   economy:economy(),quality:reduced?1:pace.quality,still:reduced
+  }
+  ring.draw(state)
+  if(orbit&&ring.scene){
+   const [dx,dy]=ringAt(state.anchor,ring.scene)
+   x=ring.scene.x+dx;y=ring.scene.y+dy
+  }
   // A damped moving center and a shorter-lived velocity keep a tail
   // through direction changes, without tying frame speed to scroll events.
   const follow=decay(orbit>.98||open>.98?40:14+track*75,dt)
@@ -486,19 +534,19 @@ function start(){
   velocityY=mix(velocityY,(ny-lastY)/Math.max(dt,.001),smooth)
   lastX=x=nx;lastY=y=ny
   const speed=Math.hypot(velocityX,velocityY)
-  const bend=(1-orbit)*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
+  const bend=(1-ease(orbit*5))*(1-open)*ease((clock-5.45)/.8)*(1-coast)*(.26+.74*ease(speed/700))
   const motion=Math.atan2(velocityY,velocityX)
   const poolVisible=visible(pool)
   if(poolVisible||(!reduced&&open>0))split(t,open,x-g.left,y-g.top,g,parts)
-  const asLens=(leaf.active||Math.max(orbit,bend,open,fall)<.00001)&&view.macro<.001
-  pointer.update({x,y,size,t,orbit:loop,phase:angle,span,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
+  const asLens=(leaf.active||Math.max(bend,open,fall)<.00001)&&view.macro<.001
+  pointer.update({x,y,size,t,ring:ring.scene,view,open,parts,leaf,opacity:1-handoff,pond:end.top+end.height*.65})
 
   canvas.style.setProperty('--weight',track)
   canvas.style.setProperty('--stretch',1+track*.27*sin(PI*leaf.flight))
-  canvas.style.visibility=asLens&&(size<=1||reduced)?'hidden':'visible'
+  canvas.style.visibility=orbit>.14||asLens&&(size<=1||reduced)?'hidden':'visible'
   // During the split
   // the group labels sit in front of the refracting water.
-  const above=!wrap&&open<.61&&orbit<.64
+  const above=!wrap&&open<.61&&orbit<.14
   canvas.style.zIndex=opening&&clock<5.62?9991:above?1000:'auto'
   if(asLens){
    if(!canvas.classList.contains('lens')){
@@ -513,11 +561,11 @@ function start(){
   }else{
    canvas.classList.remove('lens')
   }
-  const opacity=(1-.12*nearText)*(1-handoff)*(1-ease(((dive?.progress||0)-.47)/.25))
+  const opacity=(1-.12*nearText)*(1-handoff)*(1-gone)*(1-ease(orbit/.14))
   canvas.style.opacity=leaf.active||(reduced&&!poolVisible)?0:opacity
   if(!asLens&&opacity>.001&&!leaf.active&&(!reduced||poolVisible))render({
-   x,y,time:t,orbit:loop,phase:angle,fall:bend*(1-.8*fall),split:open,parts,motion,quality:pace.quality,wrap,axes,view,
-   scale:mix(Math.min(W,850),span,loop),
+   x,y,time:t,orbit:0,phase:0,fall:bend*(1-.8*fall),split:open,parts,motion,quality:pace.quality,wrap,axes,view,
+   scale:Math.min(W,850),
    radius:size*.42*(1-ease(open/.55))
   })
 
@@ -587,6 +635,7 @@ function start(){
   }
   addEventListener('scroll',schedule,{passive:true})
   addEventListener('resize',schedule)
+  ring.loaded.then(schedule)
   document.addEventListener('visibilitychange',schedule)
  }
 }

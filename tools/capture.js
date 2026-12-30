@@ -70,7 +70,7 @@ function fakePage(){
  const P=WebGL2RenderingContext.prototype
  for(const name of ['drawArrays','drawElements','drawArraysInstanced']){
   const draw=P[name]
-  P[name]=function(...a){if(!skip||!this.canvas.matches?.('#water-body,#impact,.leaf canvas'))draw.apply(this,a)}
+  P[name]=function(...a){if(!skip||!this.canvas.matches?.('#far-water,#water-body,#impact,.leaf canvas'))draw.apply(this,a)}
  }
  const pen=CanvasRenderingContext2D.prototype,stroke=pen.stroke
  pen.stroke=function(...a){if(!skip||!this.canvas.matches('#downpour,#showers'))stroke.apply(this,a)}

@@ -55,7 +55,7 @@ predate the ribbon and colour decisions.
   uniform locations. A shared `motion.js` for gravity, springs and clock. A
   repeatable capture script in `tools/` covering every section on desktop and
   phone. No intended visual change.
-- [ ] **2. Hero.** Live version of the prototype water in its own module, forest
+- [x] **2. Hero.** Live version of the prototype water in its own module, forest
   and ribbon blend, card removed, device in the middle of the water. Reduced
   internal resolution with a clean upscale, bounded march steps, simpler spray,
   cheaper phone tier. The other sections must keep working.
@@ -138,3 +138,40 @@ next step needs, what is untested.
 - Do not read or grep `dist/assets/*.js` from the shell: a privacy guard can
   refuse it because the site's contact address is inside. Use the Read and Grep
   tools.
+
+### Step 2, Hero
+
+- `dist/water.js`: the water material and renderer, for reuse in step 3. It is a
+  displaced mesh, not ray marched, so there are no march steps at all. Per frame:
+  shape into a buffer (transform feedback), far walls at half resolution, then
+  one shading pass per layer plus point sprites for bubbles and spray.
+  `makeWater(canvas,{spine})` takes another GLSL `spine(a)` (center, outward, up,
+  width, crest). The mesh is a closed loop today: open streams need end caps or
+  widths that reach zero, and merging drops need their own blending.
+- `dist/hero.js`: places the ring. One render, two canvases: `#far-water` under
+  the page and `#near-water` inside `.theater`, above the device, below the text.
+  `ringAt` repeats the spine in JS for pointer hits: keep both in step.
+- What it refracts: a small canvas redrawn about 16 times a second from
+  `woodland.webp` and the live ribbons, plus `product-N.webp` standing in for the
+  3D device. The real device canvas cannot be read reliably. Thin water is
+  slightly transparent, so the true device shows through as well.
+- `dist/hero.css`: card hidden, project label beside the arrows (still part of
+  the project button), forest layers. The ribbons canvas is now see-through with
+  a glow layer (`#ribbon-light`, off in economy) and near leaves (`#foliage`).
+  The forest is on from the end of the intro, so About, tech stack and leaf show
+  it too, a little sharper and brighter than before.
+- The ring stays through the projects, retracts to a point and hands over to the
+  old drop in `liquid.js` when `grown` falls below 0.14. That cross-fade is a
+  stopgap: step 3 replaces it with a real break at the tail. The orbit code in
+  `liquid.js` is no longer reached and can go with it.
+- `rest` and `lane` fade the water near the controls and project text.
+- Tiers in `hero.js`: desktop 576x64 mesh, 3700 points; phone 416x52, 1360;
+  economy 384x48, 1020. Resolution still follows `pace.quality`.
+- Lite and no WebGL 2 use `ring-near.webp` and `ring-far.webp` (103 KB, made by
+  `tools/ring.js`). Reduced motion draws one still frame of the real water.
+- Relative cost on the software renderer, ring only, old ring = 1: desktop 1.5,
+  phone 0.65, economy 0.53. About a third of the desktop figure is pixel work
+  (half of the old ring's). The rest is vertices, which a CPU handles badly and a
+  GPU well, so this needs a real device to settle.
+- Untested: any real GPU or phone. Watch the `color-dodge` glow layer and the
+  canvas copy for the near layer first if a phone struggles.

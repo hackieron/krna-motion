@@ -8,6 +8,15 @@ export function ribbons(nature,reduced,target){
  if(!target)nature.after(layer)
  const c=layer.getContext('2d')
  if(!c)return ()=>{}
+ // A tiny copy of the ribbons, stretched over the page, lights the forest.
+ let light,cast
+ if(!target){
+  light=document.createElement('canvas')
+  light.id='ribbon-light';light.setAttribute('aria-hidden','true')
+  light.width=64;light.height=40
+  nature.after(light)
+  cast=light.getContext('2d')
+ }
  // Reuse a small glow surface. Blur each group once, keeping fine lines sharp.
  const glow=document.createElement('canvas')
  const soft=document.createElement('canvas')
@@ -18,6 +27,7 @@ export function ribbons(nature,reduced,target){
  const due=every(.031)
  return (view,t,y,amount)=>{
   layer.style.opacity=amount
+  if(light)light.style.opacity=amount*.62
   if(reduced&&drawn&&layer.clientWidth===lastWidth&&layer.clientHeight===lastHeight)return
   if(!amount||!due(t,reduced||Math.abs(priorY-y)>=1))return
   drawn=true;priorY=y
@@ -30,8 +40,10 @@ export function ribbons(nature,reduced,target){
   const scroll=reduced?0:y/vh
   const phase=scroll*.9+t*.135
   const width=Math.min(w,h*1.38)
+  // Only a thin night blue between the ribbons, so the forest stays visible.
   c.globalCompositeOperation='source-over'
-  c.fillStyle='rgba(2,10,24,.72)'
+  if(!target)c.clearRect(0,0,w,h)
+  c.fillStyle=target?'rgba(2,10,24,.72)':'rgba(2,14,38,.40)'
   c.fillRect(0,0,w,h)
   c.globalCompositeOperation='lighter'
   // Streamlines turn in and out of the plane as the camera tracks down.
@@ -77,6 +89,13 @@ export function ribbons(nature,reduced,target){
    band(i-1,width*.19,.22,i===2?'116,231,124':'21,152,219')
   }
   composite(width*.044)
+  if(cast){
+   // Take the light from the broad bands only: smooth, and already blurred.
+   cast.globalCompositeOperation='copy';cast.drawImage(soft,0,0,64,40)
+   // Lean it to blue, because green leaves already push the glow to green.
+   cast.globalCompositeOperation='source-atop'
+   cast.fillStyle='rgba(20,110,235,.62)';cast.fillRect(0,0,64,40)
+  }
   for(let i=0;i<11;i++)band(Math.sin(i*5.63),width*(.019+.011*Math.cos(i)),.155,i%3?'30,190,255':'161,248,126')
   composite(width*.009)
   pen=c

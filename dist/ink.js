@@ -1,4 +1,4 @@
-import {ribbons} from './ribbons.js?v=4'
+import {ribbons} from './ribbons.js?v=5'
 import {every} from './motion.js?v=1'
 
 export function contactWave(footer,reduced){
