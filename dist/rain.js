@@ -1,3 +1,4 @@
+import {inkFlow} from './ink.js'
 import {ribbons} from './ribbons.js'
 import {wetButtons} from './buttons.js'
 import {camera,frameForest,projectView} from './camera.js?v=3'
@@ -253,6 +254,7 @@ function start(){
  const models=leaves.map(makeLeaf)
  const pointer=pointerWater(reduced)
  const footer=$('footer')
+ const ink=inkFlow(footer,reduced)
  const sea=add(footer,'canvas','impact')
  sea.setAttribute('aria-hidden','true')
  let simulate=null,descent=null,prevOcean=0
@@ -298,10 +300,14 @@ function start(){
  function ocean(t,end){
   if(end.top>innerHeight*.35)descent=null
   if(end.top>innerHeight||reduced)return -5
-  if(descent!==null&&t-prevOcean>.065)descent+=t-prevOcean-.065
+  // Keep the falling drop visible on slow frames, then let ink spread in real time.
+  if(descent!==null&&prevOcean-descent<.82&&t-prevOcean>.15)descent+=t-prevOcean-.15
   prevOcean=t
   const age=descent===null?-5:t-descent-.82
-  if(simulate&&simulate(t,age)&&end.top<innerHeight*.17&&descent===null)descent=t
+  if(simulate && (age<1.65 || end.top>innerHeight*.17)){
+   const ready=simulate(t,age)
+   if(ready&&end.top<innerHeight*.17&&descent===null)descent=t
+  }
   return age
  }
  let smoothScroll=scrollY,dt=1/60,quality=1,average=17,lastAdjustment=0
@@ -363,6 +369,9 @@ function start(){
   // Same perspective projection as the sea vertex shader.
   const flight=Math.max(-.82,Math.min(0,age))
   const depth=pondDepth(W/end.height)
+  const impact=.395+.942/depth
+  const spread=ease((age+.02)/1.65)
+  if(end.top<H)ink(t,impact,reduced?1:spread*ease((H*.35-end.top)/(.18*H)))
   const seaY=.395+(.942+2.08*flight+.37*flight*flight)/depth
   const clock=opening?Math.min(7.4,t-openedAt):7.4
   const reveal=ease((clock-5.08)/1.52)
@@ -388,7 +397,7 @@ function start(){
   frameForest(nature,view)
   currents(view,t,smoothScroll,(1-leave)*(1-.58*open)*ease((clock-4.4)/1.18))
   if(!reduced && end.top<H){
-   const pivot=.395+.942/depth
+   const pivot=impact
    for(const node of [sea,$('#pond-ripples')])if(node){
     node.style.transformOrigin='50% '+(pivot*100)+'%'
     node.style.transform='scale('+view.pond+')'
@@ -520,7 +529,7 @@ function start(){
     lastAdjustment=now
    }
   }
-  if(!reduced&&visible(footer))rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
+  if(!reduced&&visible(footer)&&footer.style.getPropertyValue('--bloom')!=='1')rain(showers,t,.44*ease(1-footer.getBoundingClientRect().top/innerHeight))
   else if(showers.canvas.width>1)showers.canvas.width=1
   route(t)
  }

@@ -1,0 +1,60 @@
+#root #contact {
+  padding: max(90px,12svh) 0 4svh;
+  min-height:100svh;
+  --bloom:0;
+}
+#contact .ink {
+  position:absolute;inset:0;width:100%;height:100%;
+  pointer-events:none;opacity:var(--bloom);
+  background:#070d25;
+}
+#root #contact #showers {opacity:calc(.72 * (1 - var(--bloom)))}
+#root #contact .wrap {
+  transform:none;text-align:left;display:grid;align-items:center;
+  grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;
+  width:min(86%,1250px);height:100%;margin:auto;gap:24px;
+  text-shadow:0 2px 12px #03091b;
+}
+#root #contact .availability {grid-column:span 2;margin:0}
+#root #contact h2 {
+  grid-column:2;grid-row:2;font-size:min(12vw,21vh);
+  letter-spacing:-.09em;margin:0;justify-self:end;
+}
+#root #contact h2 a{display:block;line-height:.9;font-weight:600}
+#contact h2 em{display:block;margin-left:.52em;color:#ffcaea;text-transform:none}
+#contact .channels {grid-area:2/1;width:min(100%,440px)}
+#root #contact .email,#contact .channels>a {
+  display:flex;align-items:center;justify-content:space-between;
+  width:100%;margin:0;font-size:clamp(18px,2vw,29px);
+  letter-spacing:-.04em;min-height:68px;border-bottom:1px solid #d9ffff73;
+}
+#contact .contact-links{display:flex;justify-content:space-between;margin-top:12px}
+#contact .channels a{display:inline-flex;align-items:center;min-height:44px;gap:8px}
+#contact .channels>a:after,#contact .contact-links a:after{
+  content:'';width:13px;height:13px;
+  background:linear-gradient(currentColor,currentColor) right top/84% 1.5px no-repeat,
+    linear-gradient(currentColor,currentColor) right top/1.5px 84% no-repeat,
+    linear-gradient(135deg,transparent 45%,currentColor 46% 54%,transparent 55%);
+}
+#contact .channels a:is(:hover,:focus-visible){color:#abffe5}
+#root #contact .tail{display:flex;grid-column:span 2;justify-content:space-between;margin:0;width:100%;gap:8px}
+#root #contact .tail>*{margin:0}
+@media(max-width:800px){
+  #root #contact .wrap{display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+  #root #contact h2{font-size:min(23vw,14svh)}
+  #root #contact .email,#contact .channels>a{font-size:clamp(18px,5vw,24px);min-height:58px}
+  #contact .contact-links a{font-size:14px;gap:4px}
+  #root #contact .tail>*{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+  #root #contact{--bloom:1}
+}
+#root #contact h2 a{text-transform:none}
+#root #contact .wrap{isolation:isolate}
+#contact .channels{position:relative}
+#contact .channels:before{
+  content:"";position:absolute;inset:-35% -25%;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse,#050c25b8 20%,#050c2580 48%,transparent 72%);
+}
+#contact .tail{text-shadow:0 1px 4px #000,0 0 10px #000}
+#contact #pond-ripples{opacity:calc(1 - var(--bloom))}
